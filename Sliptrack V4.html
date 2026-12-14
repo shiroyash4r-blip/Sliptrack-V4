@@ -1,0 +1,2743 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#4f46e5" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>SlipTrack AI - บันทึกรายรับรายจ่าย & สแกนสลิปอัตโนมัติ (HTML PWA)</title>
+
+  <!-- Google Fonts: Prompt & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Tesseract.js v5 CDN (Thai + English OCR in Browser) -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+
+  <!-- jsQR CDN (Fast Real-time QR / PromptPay / Thai Bank e-Slip QR Scanner) -->
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    * { -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: 'Prompt', 'Inter', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .font-mono-num {
+      font-family: 'Inter', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    /* Custom scrollbar */
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    @keyframes scan-line {
+      0% { top: 8%; opacity: 0.3; }
+      50% { top: 88%; opacity: 1; }
+      100% { top: 8%; opacity: 0.3; }
+    }
+    .animate-scan-line {
+      animation: scan-line 2.2s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-100 flex justify-center">
+
+  <!-- Mobile-First App Shell -->
+  <div id="app" class="w-full max-w-md sm:max-w-xl bg-slate-50 min-h-screen shadow-xl relative pb-24 flex flex-col">
+
+    <!-- ==================== AUTH SCREEN ==================== -->
+    <div id="auth-screen" class="hidden flex-1 flex flex-col justify-center px-5 py-8 bg-gradient-to-br from-indigo-600 via-indigo-700 to-slate-900 text-white">
+      <div class="bg-white text-slate-900 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-5">
+        <div class="text-center space-y-2">
+          <div class="w-14 h-14 rounded-2xl bg-indigo-600 text-white mx-auto flex items-center justify-center shadow-lg shadow-indigo-500/30">
+            <i data-lucide="receipt" class="w-8 h-8"></i>
+          </div>
+          <h1 class="text-2xl font-bold">SlipTrack AI</h1>
+          <p class="text-xs text-slate-500">บันทึกรายรับ-รายจ่ายจากสลิปธนาคารไทยอัตโนมัติ (ทำงานได้ทันทีในไฟล์เดียว)</p>
+        </div>
+
+        <form id="auth-form" class="space-y-3.5">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">ชื่อผู้ใช้งาน</label>
+            <input id="auth-name" type="text" required placeholder="เช่น สมชาย ใจดี"
+              class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">อีเมล</label>
+            <input id="auth-email" type="email" required placeholder="you@example.com"
+              class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <button type="submit"
+            class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-lg shadow-indigo-600/25 transition">
+            เข้าสู่ระบบ / เริ่มใช้งานทันที
+          </button>
+        </form>
+
+        <div class="relative flex py-1 items-center">
+          <div class="flex-grow border-t border-slate-200"></div>
+          <span class="flex-shrink mx-3 text-[11px] text-slate-400">หรือ</span>
+          <div class="flex-grow border-t border-slate-200"></div>
+        </div>
+
+        <button type="button" onclick="quickDemoLogin()"
+          class="w-full py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 font-medium text-xs flex items-center justify-center gap-2 transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24">
+            <path fill="#EA4335" d="M12 5c1.6 0 3 .6 4.1 1.6l3.1-3.1C17.3 1.7 14.8 1 12 1 7.4 1 3.5 3.6 1.6 7.4l3.6 2.8C6.1 7.2 8.8 5 12 5z"/>
+            <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.8-2.4 3.6l3.7 2.9c2.2-2 3.7-5 3.7-8.7z"/>
+            <path fill="#FBBC05" d="M5.2 14.8c-.2-.8-.4-1.6-.4-2.5s.2-1.7.4-2.5L1.6 7C.6 9 0 11.2 0 13.5s.6 4.5 1.6 6.5l3.6-2.8z"/>
+            <path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-3l-3.7-2.9c-1.1.7-2.5 1.2-4.3 1.2-3.2 0-5.9-2.2-6.8-5.1l-3.6 2.8C3.5 20.9 7.4 24 12 24z"/>
+          </svg>
+          <span>เข้าสู่ระบบด้วยบัญชีทดลอง (พร้อมข้อมูลตัวอย่าง)</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ==================== MAIN APP ==================== -->
+    <div id="main-screen" class="hidden flex-1 flex flex-col">
+
+      <!-- Top App Bar -->
+      <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 px-4 py-3 flex items-center justify-between">
+        <div>
+          <div class="flex items-center gap-1.5">
+            <h1 class="font-bold text-base sm:text-lg text-slate-900">SlipTrack AI</h1>
+            <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-600">PWA</span>
+          </div>
+          <p id="user-greeting" class="text-[11px] text-slate-500">สวัสดี</p>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <input id="month-picker" type="month"
+            class="bg-slate-100 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <button onclick="openSettingsModal()" title="ตั้งค่า OpenAI API Key"
+            class="p-2 rounded-xl text-slate-500 hover:bg-slate-100">
+            <i data-lucide="settings" class="w-4 h-4"></i>
+          </button>
+          <button onclick="logout()" title="ออกจากระบบ"
+            class="p-2 rounded-xl text-slate-500 hover:bg-slate-100">
+            <i data-lucide="log-out" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </header>
+
+      <!-- Content Area -->
+      <main class="px-4 pt-4 space-y-4 flex-1">
+
+        <!-- Hero Scan Slip Card -->
+        <section id="drop-zone-card" class="bg-gradient-to-r from-indigo-600 via-indigo-600 to-violet-600 rounded-3xl p-4 text-white shadow-lg shadow-indigo-500/20 space-y-3 transition">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <h2 class="font-bold text-sm sm:text-base">อ่านสลิปในมือถืออัตโนมัติ</h2>
+                <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-white/20 text-white">QR + Thai OCR</span>
+              </div>
+              <p class="text-[11px] sm:text-xs text-indigo-100 mt-0.5 leading-relaxed">
+                เชื่อมโฟลเดอร์สลิป (เช่น K PLUS / SCB / Pictures) เพื่ออ่านและบันทึกสลิปใหม่อัตโนมัติ หรือเลือกหลายรูป/ส่องกล้อง/วาง Ctrl+V
+              </p>
+            </div>
+          </div>
+
+          <!-- Primary Auto Actions -->
+          <div class="grid grid-cols-3 gap-2">
+            <button id="folder-sync-btn" type="button" onclick="connectOrSyncSlipFolder()"
+              class="bg-white text-indigo-700 hover:bg-indigo-50 font-semibold text-[11px] sm:text-xs px-2.5 py-2.5 rounded-2xl shadow flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 transition active:scale-95">
+              <i data-lucide="folder-sync" class="w-4 h-4 shrink-0"></i>
+              <span class="text-center leading-tight">เชื่อมโฟลเดอร์อัตโนมัติ</span>
+            </button>
+            <button id="live-scan-btn" type="button" onclick="openCameraScanner()"
+              class="bg-indigo-500/45 hover:bg-indigo-500/65 border border-white/25 text-white font-semibold text-[11px] sm:text-xs px-2.5 py-2.5 rounded-2xl flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 transition active:scale-95">
+              <i data-lucide="scan-line" class="w-4 h-4 shrink-0"></i>
+              <span class="text-center leading-tight">กล้องสแกน</span>
+            </button>
+            <button id="upload-scan-btn" type="button" onclick="document.getElementById('slip-file-input').click()"
+              class="bg-indigo-500/45 hover:bg-indigo-500/65 border border-white/25 text-white font-semibold text-[11px] sm:text-xs px-2.5 py-2.5 rounded-2xl flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 transition active:scale-95">
+              <i data-lucide="images" class="w-4 h-4 shrink-0"></i>
+              <span class="text-center leading-tight">เลือกหลายรูป</span>
+            </button>
+          </div>
+
+          <!-- Hidden Inputs -->
+          <input id="slip-file-input" type="file" accept="image/*" multiple class="hidden" onchange="handleSlipUpload(event, true)" />
+          <input id="slip-folder-input" type="file" accept="image/*" webkitdirectory directory multiple class="hidden" onchange="handleSlipUpload(event, true)" />
+          <input id="slip-native-cam-input" type="file" accept="image/*" capture="environment" class="hidden" onchange="handleSlipUpload(event, false)" />
+
+          <!-- Linked Folder Auto-Watch Bar -->
+          <div id="linked-folder-bar" class="hidden bg-slate-950/25 border border-white/15 rounded-2xl px-3 py-2 flex items-center justify-between gap-2 text-[11px]">
+            <div class="flex items-center gap-2 min-w-0">
+              <span id="folder-watch-dot" class="w-2 h-2 rounded-full bg-emerald-400 shrink-0 animate-pulse"></span>
+              <span id="linked-folder-name" class="truncate font-medium">โฟลเดอร์สลิป</span>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" onclick="syncLinkedFolderNow(true)"
+                class="px-2 py-1 rounded-lg bg-white/20 hover:bg-white/30 font-semibold transition">ซิงค์เลย</button>
+              <button type="button" onclick="toggleAutoWatch()" id="auto-watch-btn"
+                class="px-2 py-1 rounded-lg bg-emerald-500/30 hover:bg-emerald-500/40 font-semibold transition">เฝ้าดู: เปิด</button>
+              <button type="button" onclick="unlinkSlipFolder()" title="ยกเลิกเชื่อมโฟลเดอร์"
+                class="p-1 rounded-lg hover:bg-white/20 text-white/80">
+                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Quick Auto-Save & Clipboard Row -->
+          <div class="flex items-center justify-between text-[11px] text-indigo-100 pt-0.5 gap-2 flex-wrap">
+            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+              <input id="auto-save-toggle" type="checkbox" checked onchange="toggleAutoSaveSetting(this.checked)"
+                class="rounded border-white/40 text-emerald-500 focus:ring-0" />
+              <span>บันทึกอัตโนมัติทันทีเมื่ออ่านสำเร็จ</span>
+            </label>
+            <button type="button" onclick="readSlipFromClipboard()"
+              class="inline-flex items-center gap-1 text-white/95 hover:text-white underline underline-offset-2">
+              <i data-lucide="clipboard-paste" class="w-3.5 h-3.5"></i>
+              <span>อ่านจากคลิปบอร์ด</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- OCR Progress Bar -->
+        <div id="ocr-progress-box" class="hidden bg-indigo-50 border border-indigo-200 rounded-2xl p-3.5 space-y-2">
+          <div class="flex items-center justify-between text-xs font-semibold text-indigo-800 gap-2">
+            <span id="ocr-status-text" class="flex items-center gap-2 truncate">
+              <span class="w-3.5 h-3.5 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin shrink-0"></span>
+              <span id="ocr-status-label" class="truncate">กำลังอ่านข้อความภาษาไทยจากสลิป (OCR)...</span>
+            </span>
+            <span id="ocr-pct-text" class="shrink-0 font-mono-num">0%</span>
+          </div>
+          <div class="w-full h-2 bg-indigo-100 rounded-full overflow-hidden">
+            <div id="ocr-progress-bar" class="h-full bg-indigo-600 rounded-full transition-all duration-200" style="width: 10%"></div>
+          </div>
+        </div>
+
+        <!-- Pending Review Queue Banner (for batch scans where amount couldn't be read clearly) -->
+        <div id="review-queue-banner" class="hidden bg-indigo-50 border border-indigo-200 rounded-2xl p-3.5 space-y-2"></div>
+
+        <!-- Budget Alert Banner -->
+        <div id="budget-alert-banner" class="hidden bg-amber-50 border border-amber-300 rounded-2xl p-3.5 space-y-1"></div>
+
+        <!-- ==================== TAB 1: DASHBOARD ==================== -->
+        <section id="tab-dashboard" class="space-y-4">
+          <!-- KPI Cards -->
+          <div class="grid grid-cols-3 gap-2.5">
+            <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm">
+              <div class="flex items-center gap-1 text-[11px] text-slate-500">
+                <i data-lucide="trending-up" class="w-3.5 h-3.5 text-emerald-500"></i>
+                <span>รายรับ</span>
+              </div>
+              <p id="kpi-income" class="font-mono-num font-bold text-sm sm:text-lg text-emerald-600 mt-1 truncate">฿0.00</p>
+            </div>
+            <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm">
+              <div class="flex items-center gap-1 text-[11px] text-slate-500">
+                <i data-lucide="trending-down" class="w-3.5 h-3.5 text-rose-500"></i>
+                <span>รายจ่าย</span>
+              </div>
+              <p id="kpi-expense" class="font-mono-num font-bold text-sm sm:text-lg text-rose-600 mt-1 truncate">฿0.00</p>
+            </div>
+            <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm">
+              <div class="flex items-center gap-1 text-[11px] text-slate-500">
+                <i data-lucide="wallet" class="w-3.5 h-3.5 text-indigo-500"></i>
+                <span>คงเหลือ</span>
+              </div>
+              <p id="kpi-balance" class="font-mono-num font-bold text-sm sm:text-lg text-slate-900 mt-1 truncate">฿0.00</p>
+            </div>
+          </div>
+
+          <!-- Period Chart (Daily / Monthly / Yearly) -->
+          <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="font-semibold text-sm">กราฟสรุปรายรับ-รายจ่าย</h3>
+              <div class="flex bg-slate-100 p-0.5 rounded-xl text-[11px]">
+                <button onclick="setChartPeriod('daily')" id="period-daily" class="px-2.5 py-1 rounded-lg font-medium text-slate-500">รายวัน</button>
+                <button onclick="setChartPeriod('monthly')" id="period-monthly" class="px-2.5 py-1 rounded-lg font-medium bg-white text-indigo-600 shadow-sm">รายเดือน</button>
+                <button onclick="setChartPeriod('yearly')" id="period-yearly" class="px-2.5 py-1 rounded-lg font-medium text-slate-500">รายปี</button>
+              </div>
+            </div>
+            <div id="chart-container" class="space-y-2.5 pt-1"></div>
+          </div>
+
+          <!-- Category Breakdown -->
+          <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-3">
+            <h3 class="font-semibold text-sm">สัดส่วนรายจ่ายตามหมวดหมู่</h3>
+            <div id="category-breakdown-container" class="space-y-2.5"></div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 2: TRANSACTIONS ==================== -->
+        <section id="tab-transactions" class="hidden space-y-3">
+          <div class="space-y-2">
+            <div class="relative">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input id="filter-search" type="text" oninput="renderTransactions()"
+                placeholder="ค้นหาร้านค้า, ธนาคาร, เลขอ้างอิง..."
+                class="w-full bg-white border border-slate-200 rounded-xl pl-9 pr-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <select id="filter-type" onchange="renderTransactions()"
+                class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs sm:text-sm">
+                <option value="">ทุกประเภท (รับ/จ่าย)</option>
+                <option value="expense">เฉพาะรายจ่าย</option>
+                <option value="income">เฉพาะรายรับ</option>
+              </select>
+              <select id="filter-category" onchange="renderTransactions()"
+                class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs sm:text-sm">
+                <option value="">ทุกหมวดหมู่</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="transactions-list" class="bg-white rounded-2xl border border-slate-200/80 divide-y divide-slate-100 overflow-hidden"></div>
+        </section>
+
+        <!-- ==================== TAB 3: BUDGETS ==================== -->
+        <section id="tab-budgets" class="hidden space-y-4">
+          <form onsubmit="saveBudget(event)" class="bg-white rounded-2xl p-4 border border-slate-200/80 space-y-3">
+            <h3 class="font-semibold text-sm">ตั้งงบประมาณประจำเดือน</h3>
+            <div class="space-y-2.5">
+              <select id="budget-category" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm">
+                <option value="ALL">งบประมาณรวมทั้งเดือน</option>
+              </select>
+              <div class="grid grid-cols-2 gap-2.5">
+                <input id="budget-limit" type="number" required min="1" step="100" placeholder="วงเงินงบ (บาท)"
+                  class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm" />
+                <input id="budget-threshold" type="number" min="10" max="100" value="80" placeholder="แจ้งเตือนที่ (%)"
+                  class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm" />
+              </div>
+            </div>
+            <button type="submit"
+              class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm transition">
+              บันทึกงบประมาณ
+            </button>
+          </form>
+
+          <div id="budgets-list" class="space-y-3"></div>
+        </section>
+
+        <!-- ==================== TAB 4: AI FINANCIAL ASSISTANT ==================== -->
+        <section id="tab-ai" class="hidden space-y-4">
+          <div class="grid grid-cols-2 gap-3">
+            <div class="bg-white rounded-2xl p-4 border border-slate-200/80">
+              <p class="text-xs text-slate-500">คะแนนสุขภาพการเงิน</p>
+              <p class="text-2xl font-bold text-indigo-600 mt-1">
+                <span id="ai-health-score">80</span> <span class="text-xs text-slate-400 font-normal">/ 100</span>
+              </p>
+            </div>
+            <div class="bg-white rounded-2xl p-4 border border-slate-200/80">
+              <p class="text-xs text-slate-500">คาดการณ์รายจ่ายสิ้นเดือน</p>
+              <p id="ai-forecast" class="text-lg font-mono-num font-bold text-rose-600 mt-1">฿0</p>
+              <p id="ai-daily-avg" class="text-[11px] text-slate-400">เฉลี่ย ฿0/วัน</p>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl p-4 border border-slate-200/80 space-y-2">
+            <h3 class="font-semibold text-sm flex items-center gap-2 text-indigo-700">
+              <i data-lucide="sparkles" class="w-4 h-4"></i>
+              <span>วิเคราะห์พฤติกรรมการใช้เงิน</span>
+            </h3>
+            <p id="ai-behavior-text" class="text-xs sm:text-sm text-slate-700 leading-relaxed"></p>
+          </div>
+
+          <div id="ai-anomalies-box" class="hidden bg-rose-50 border border-rose-200 rounded-2xl p-4 space-y-2">
+            <h3 class="font-semibold text-sm flex items-center gap-2 text-rose-800">
+              <i data-lucide="shield-alert" class="w-4 h-4 text-rose-600"></i>
+              <span>ตรวจพบค่าใช้จ่ายผิดปกติ</span>
+            </h3>
+            <div id="ai-anomalies-list" class="space-y-2"></div>
+          </div>
+
+          <div class="bg-white rounded-2xl p-4 border border-slate-200/80 space-y-2.5">
+            <h3 class="font-semibold text-sm text-emerald-700">คำแนะนำการประหยัดเงินเฉพาะคุณ</h3>
+            <ul id="ai-recommendations-list" class="space-y-2 text-xs sm:text-sm text-slate-700"></ul>
+          </div>
+        </section>
+
+      </main>
+
+      <!-- Floating Manual Add Button -->
+      <button onclick="openTxModal()" title="เพิ่มรายการเอง"
+        class="fixed bottom-20 right-5 z-30 p-3.5 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white shadow-xl shadow-indigo-600/30 active:scale-95 transition">
+        <i data-lucide="plus" class="w-6 h-6"></i>
+      </button>
+
+      <!-- Bottom Navigation Bar -->
+      <nav class="fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 max-w-md sm:max-w-xl mx-auto grid grid-cols-4 py-2">
+        <button onclick="switchTab('dashboard')" id="nav-dashboard" class="flex flex-col items-center gap-1 text-[11px] font-medium text-indigo-600">
+          <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+          <span>ภาพรวม</span>
+        </button>
+        <button onclick="switchTab('transactions')" id="nav-transactions" class="flex flex-col items-center gap-1 text-[11px] font-medium text-slate-400">
+          <i data-lucide="list-filter" class="w-5 h-5"></i>
+          <span>รายการ</span>
+        </button>
+        <button onclick="switchTab('budgets')" id="nav-budgets" class="flex flex-col items-center gap-1 text-[11px] font-medium text-slate-400">
+          <i data-lucide="wallet" class="w-5 h-5"></i>
+          <span>งบประมาณ</span>
+        </button>
+        <button onclick="switchTab('ai')" id="nav-ai" class="flex flex-col items-center gap-1 text-[11px] font-medium text-slate-400">
+          <i data-lucide="sparkles" class="w-5 h-5"></i>
+          <span>ผู้ช่วย AI</span>
+        </button>
+      </nav>
+    </div>
+  </div>
+
+  <!-- ==================== LIVE CAMERA AUTO-SCANNER MODAL ==================== -->
+  <div id="camera-modal" class="hidden fixed inset-0 z-50 bg-slate-950 flex flex-col">
+    <div class="flex items-center justify-between px-4 py-3 text-white bg-slate-900/90 border-b border-white/10">
+      <div class="flex items-center gap-2">
+        <i data-lucide="scan-line" class="w-5 h-5 text-indigo-400"></i>
+        <div>
+          <h3 class="font-bold text-sm">สแกนสลิปอัตโนมัติ</h3>
+          <p class="text-[11px] text-slate-400">ตรวจจับ QR Code &amp; สลิปนิ่งอัตโนมัติ</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="cam-torch-btn" type="button" onclick="toggleCameraTorch()" class="hidden p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white" title="เปิด/ปิดไฟแฟลช">
+          <i data-lucide="flashlight" class="w-4 h-4"></i>
+        </button>
+        <button type="button" onclick="switchCameraFacing()" class="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white" title="สลับกล้องหน้า/หลัง">
+          <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+        </button>
+        <button type="button" onclick="closeCameraScanner()" class="p-2 rounded-xl bg-white/10 hover:bg-rose-500/80 text-white" title="ปิดกล้อง">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+    </div>
+
+    <div class="relative flex-1 bg-black flex items-center justify-center overflow-hidden">
+      <video id="camera-video" playsinline autoplay muted class="w-full h-full object-cover"></video>
+
+      <!-- Guide Overlay -->
+      <div class="absolute inset-0 pointer-events-none flex flex-col items-center justify-center p-6">
+        <div id="camera-guide-box" class="relative w-full max-w-xs aspect-[3/4] rounded-3xl border-2 border-white/70 shadow-[0_0_0_9999px_rgba(2,6,23,0.55)] overflow-hidden transition-colors duration-200">
+          <!-- Corner Brackets -->
+          <span class="absolute top-0 left-0 w-7 h-7 border-t-4 border-l-4 border-indigo-400 rounded-tl-2xl"></span>
+          <span class="absolute top-0 right-0 w-7 h-7 border-t-4 border-r-4 border-indigo-400 rounded-tr-2xl"></span>
+          <span class="absolute bottom-0 left-0 w-7 h-7 border-b-4 border-l-4 border-indigo-400 rounded-bl-2xl"></span>
+          <span class="absolute bottom-0 right-0 w-7 h-7 border-b-4 border-r-4 border-indigo-400 rounded-br-2xl"></span>
+          <!-- Animated Scan Line -->
+          <div class="absolute inset-x-3 h-0.5 bg-gradient-to-r from-transparent via-indigo-400 to-transparent shadow-[0_0_12px_#818cf8] animate-scan-line"></div>
+        </div>
+
+        <div id="camera-status-pill" class="mt-4 px-3.5 py-1.5 rounded-full bg-slate-900/85 border border-white/15 text-white text-xs font-medium text-center max-w-xs">
+          วางสลิปให้อยู่ในกรอบ — กำลังรอสลิปนิ่งหรือ QR Code...
+        </div>
+        <div id="camera-stability-wrap" class="mt-2 w-48 h-1.5 bg-white/20 rounded-full overflow-hidden">
+          <div id="camera-stability-bar" class="h-full bg-emerald-400 transition-all duration-150" style="width: 0%"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="bg-slate-900/95 border-t border-white/10 px-4 py-4 text-white space-y-3">
+      <div class="flex items-center justify-between text-xs">
+        <label class="inline-flex items-center gap-2 cursor-pointer">
+          <input id="cam-auto-capture-toggle" type="checkbox" checked class="rounded text-indigo-500 focus:ring-0" />
+          <span>ถ่ายอัตโนมัติเมื่อนิ่ง / พบ QR</span>
+        </label>
+        <button type="button" onclick="closeCameraScanner(); document.getElementById('slip-native-cam-input').click()"
+          class="text-indigo-300 hover:text-indigo-200 underline underline-offset-2">
+          ใช้กล้องระบบ / เลือกรูป
+        </button>
+      </div>
+      <div class="flex items-center justify-center">
+        <button type="button" onclick="captureCameraFrame(true)"
+          class="w-16 h-16 rounded-full border-4 border-white/80 p-1 flex items-center justify-center active:scale-95 transition" title="ถ่ายทันที">
+          <span class="w-full h-full rounded-full bg-white"></span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TRANSACTION / SLIP REVIEW MODAL ==================== -->
+  <div id="tx-modal" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/60 backdrop-blur-sm p-0 sm:p-4">
+    <div class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100">
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <h3 id="tx-modal-title" class="font-bold text-base text-slate-900">บันทึกรายการใหม่</h3>
+          <span id="tx-ai-badge" class="hidden inline-flex items-center gap-1 text-[11px] bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-full font-medium">
+            <i data-lucide="sparkles" class="w-3 h-3"></i> AI OCR
+          </span>
+          <span id="tx-qr-badge" class="hidden inline-flex items-center gap-1 text-[11px] bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-full font-medium">
+            <i data-lucide="qr-code" class="w-3 h-3"></i> QR Verified
+          </span>
+        </div>
+        <button onclick="closeTxModal()" class="p-2 rounded-xl text-slate-400 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form onsubmit="saveTransaction(event)" class="p-5 overflow-y-auto space-y-3.5">
+        <div id="duplicate-warning" class="hidden bg-amber-50 border border-amber-300 text-amber-900 rounded-2xl p-3 text-xs flex items-start gap-2.5">
+          <i data-lucide="alert-triangle" class="w-5 h-5 text-amber-600 shrink-0 mt-0.5"></i>
+          <div>
+            <p class="font-semibold">แจ้งเตือนสลิปซ้ำ!</p>
+            <p id="duplicate-warning-msg" class="mt-0.5"></p>
+          </div>
+        </div>
+
+        <!-- Scanned Slip Preview + Rotate/Rescan -->
+        <div id="slip-preview-box" class="hidden bg-slate-50 border border-slate-200 rounded-2xl p-2.5 flex items-center gap-3">
+          <img id="slip-preview-img" src="" alt="Slip Preview"
+            class="w-16 h-20 object-cover rounded-xl border border-slate-200 bg-white shrink-0 cursor-pointer"
+            onclick="window.open(this.src, '_blank')" title="คลิกเพื่อดูภาพขนาดเต็ม" />
+          <div class="flex-1 min-w-0 space-y-1.5">
+            <p id="slip-preview-meta" class="text-[11px] text-slate-600 font-medium truncate">ภาพสลิปที่สแกน</p>
+            <div class="flex items-center gap-2 flex-wrap">
+              <button type="button" onclick="rotateAndRescanCurrentSlip()"
+                class="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition">
+                <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i>
+                <span>หมุน 90° &amp; อ่านใหม่</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <input type="hidden" id="tx-id" />
+
+        <div class="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-xl">
+          <button type="button" id="btn-type-expense" onclick="setTxType('expense')"
+            class="py-2 rounded-lg text-sm font-semibold bg-white text-rose-600 shadow-sm">รายจ่าย (-)</button>
+          <button type="button" id="btn-type-income" onclick="setTxType('income')"
+            class="py-2 rounded-lg text-sm font-semibold text-slate-500">รายรับ (+)</button>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-500 mb-1">จำนวนเงิน (บาท) *</label>
+          <input id="tx-amount" type="number" step="0.01" min="0.01" required placeholder="0.00"
+            class="w-full font-mono-num text-2xl font-bold bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-right focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-500 mb-1">ชื่อร้านค้า / ผู้รับโอน / รายการ *</label>
+          <input id="tx-merchant" type="text" required placeholder="เช่น ค่าอาหารกลางวัน, 7-Eleven..."
+            class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-500 mb-1">หมวดหมู่</label>
+            <select id="tx-category" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-500 mb-1">ธนาคาร</label>
+            <input id="tx-bank" type="text" placeholder="เช่น K PLUS, SCB"
+              class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-500 mb-1">วันที่ *</label>
+            <input id="tx-date" type="date" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-500 mb-1">เวลา *</label>
+            <input id="tx-time" type="time" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-500 mb-1">เลขอ้างอิงสลิป</label>
+            <input id="tx-ref" type="text" placeholder="Ref No." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-500 mb-1">หมายเหตุ</label>
+            <input id="tx-note" type="text" placeholder="บันทึกเพิ่มเติม" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm" />
+          </div>
+        </div>
+
+        <details id="ocr-raw-details" class="hidden text-xs text-slate-500 bg-slate-50 rounded-xl p-2.5 border border-slate-200">
+          <summary class="cursor-pointer font-medium">ดูข้อความดิบที่อ่านได้จาก OCR</summary>
+          <pre id="ocr-raw-text" class="mt-2 whitespace-pre-wrap text-[11px] text-slate-600 font-mono"></pre>
+        </details>
+
+        <button type="submit"
+          class="w-full py-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-lg shadow-indigo-600/25 flex items-center justify-center gap-2 transition">
+          <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+          <span>ยืนยันและบันทึกรายการ</span>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== SETTINGS MODAL (OPTIONAL OPENAI KEY) ==================== -->
+  <div id="settings-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+    <div class="bg-white w-full max-w-md rounded-3xl shadow-2xl p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-base">ตั้งค่า AI &amp; การอ่านสลิปอัตโนมัติ</h3>
+        <button onclick="closeSettingsModal()" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <p class="text-xs text-slate-500 leading-relaxed">
+        ระบบมีตัวอ่านสลิป <strong>QR Code (PromptPay / Bank e-Slip) + Thai OCR</strong> ทำงานในเครื่องโดยตรง หากกรอก OpenAI API Key ระบบจะใช้ <strong>GPT-4o-mini Vision</strong> อ่านจากภาพสลิปโดยตรงเพิ่มเติมเพื่อความแม่นยำสูงสุด
+      </p>
+      <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 text-[11px] text-slate-600 space-y-1">
+        <p class="font-semibold text-slate-700">วิธีใช้งานอ่านสลิปอัตโนมัติบนมือถือ:</p>
+        <p>• <strong>Android Chrome / Edge:</strong> กด "เชื่อมโฟลเดอร์อัตโนมัติ" แล้วเลือกโฟลเดอร์ที่แอปธนาคารเซฟสลิป (เช่น <code class="bg-white px-1 rounded">Pictures/K PLUS</code>) ระบบจะอ่านสลิปใหม่ให้เอง</p>
+        <p>• <strong>iOS Safari / มือถือทั่วไป:</strong> กด "เลือกหลายรูป" เพื่อเลือกสลิปหลายใบพร้อมกัน ระบบจะอ่านและบันทึกให้อัตโนมัติทั้งหมดในครั้งเดียว</p>
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-slate-600 mb-1">OpenAI API Key (ไม่บังคับ)</label>
+        <input id="openai-key-input" type="password" placeholder="sk-..."
+          class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm" />
+      </div>
+      <div class="flex gap-2">
+        <button onclick="saveSettings()" class="flex-1 py-2.5 rounded-xl bg-indigo-600 text-white font-semibold text-sm">บันทึก</button>
+        <button onclick="resetDemoData()" class="px-3 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-medium text-xs">รีเซ็ตข้อมูลตัวอย่าง</button>
+      </div>
+      <div class="pt-1 border-t border-slate-100 flex justify-between items-center text-[11px] text-slate-500">
+        <span id="scanned-cache-info">สลิปที่บันทึกประวัติไฟล์แล้ว: 0 ไฟล์</span>
+        <button onclick="clearScannedFileHistory()" class="text-indigo-600 hover:underline font-medium">ล้างประวัติการสแกนไฟล์</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast-container" class="fixed top-16 left-1/2 -translate-x-1/2 z-[60] w-[92%] max-w-md pointer-events-none space-y-2"></div>
+
+  <script>
+    // =========================================================================
+    // 1. PWA MANIFEST & SERVICE WORKER REGISTRATION (SINGLE-FILE SELF-CONTAINED)
+    // =========================================================================
+    (function setupPWA() {
+      const manifest = {
+        name: "SlipTrack AI - บันทึกรายรับรายจ่าย",
+        short_name: "SlipTrack",
+        start_url: ".",
+        display: "standalone",
+        background_color: "#0f172a",
+        theme_color: "#4f46e5",
+        icons: [{
+          src: "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#4f46e5"/><text x="256" y="330" font-family="sans-serif" font-weight="bold" font-size="220" text-anchor="middle" fill="#fff">฿</text></svg>'),
+          sizes: "512x512",
+          type: "image/svg+xml"
+        }]
+      };
+      const manifestBlob = new Blob([JSON.stringify(manifest)], { type: "application/json" });
+      const manifestLink = document.createElement("link");
+      manifestLink.rel = "manifest";
+      manifestLink.href = URL.createObjectURL(manifestBlob);
+      document.head.appendChild(manifestLink);
+    })();
+
+    // =========================================================================
+    // 2. STATE & DEFAULT CATEGORIES / SEED DATA
+    // =========================================================================
+    const STORAGE_KEY = "sliptrack_html_v1";
+    const DEFAULT_CATEGORIES = [
+      { id: "cat_food", name: "อาหาร", type: "expense", color: "#f97316" },
+      { id: "cat_travel", name: "เดินทาง", type: "expense", color: "#3b82f6" },
+      { id: "cat_shop", name: "ช้อปปิ้ง", type: "expense", color: "#ec4899" },
+      { id: "cat_bill", name: "ค่าน้ำไฟ", type: "expense", color: "#eab308" },
+      { id: "cat_transfer", name: "โอนให้คนอื่น", type: "expense", color: "#8b5cf6" },
+      { id: "cat_health", name: "สุขภาพ", type: "expense", color: "#14b8a6" },
+      { id: "cat_salary", name: "เงินเดือน", type: "income", color: "#10b981" },
+      { id: "cat_other_in", name: "รายรับอื่นๆ", type: "income", color: "#06b6d4" },
+    ];
+
+    let state = {
+      user: null,
+      openaiKey: "",
+      autoSaveSlips: true,
+      autoWatchFolder: true,
+      scannedFiles: {},
+      categories: [...DEFAULT_CATEGORIES],
+      transactions: [],
+      budgets: [],
+      chartPeriod: "monthly",
+      currentTxType: "expense"
+    };
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function getLocalISODate(d = new Date()) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    }
+
+    function getLocalTimeHHMM(d = new Date()) {
+      const hh = String(d.getHours()).padStart(2, "0");
+      const mm = String(d.getMinutes()).padStart(2, "0");
+      return `${hh}:${mm}`;
+    }
+
+    function getLocalYearMonth(d = new Date()) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      return `${y}-${m}`;
+    }
+
+    function showToast(message, variant = "info", duration = 4200) {
+      const container = document.getElementById("toast-container");
+      if (!container) return;
+      const styles = {
+        success: "bg-emerald-600 text-white border-emerald-500",
+        warning: "bg-amber-500 text-white border-amber-400",
+        error: "bg-rose-600 text-white border-rose-500",
+        info: "bg-slate-900 text-white border-slate-700"
+      };
+      const el = document.createElement("div");
+      el.className = `pointer-events-auto rounded-2xl px-4 py-3 text-xs font-medium shadow-xl border flex items-center justify-between gap-3 transition-all ${styles[variant] || styles.info}`;
+      el.innerHTML = `<span class="leading-relaxed">${escapeHtml(message)}</span>`;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = "0";
+        el.style.transform = "translateY(-6px)";
+        setTimeout(() => el.remove(), 220);
+      }, duration);
+    }
+
+    function loadState() {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        try {
+          const parsed = JSON.parse(saved);
+          state = {
+            ...state,
+            ...parsed,
+            scannedFiles: parsed.scannedFiles || {},
+            autoSaveSlips: parsed.autoSaveSlips !== undefined ? parsed.autoSaveSlips : true,
+            autoWatchFolder: parsed.autoWatchFolder !== undefined ? parsed.autoWatchFolder : true,
+          };
+        } catch (e) {}
+      }
+      const toggle = document.getElementById("auto-save-toggle");
+      if (toggle) toggle.checked = !!state.autoSaveSlips;
+    }
+
+    function saveState() {
+      // Keep scannedFiles capped at latest 1500 entries to stay well within localStorage limits
+      const entries = Object.entries(state.scannedFiles || {});
+      if (entries.length > 1500) {
+        entries.sort((a, b) => (a[1] || 0) - (b[1] || 0));
+        state.scannedFiles = Object.fromEntries(entries.slice(entries.length - 1200));
+      }
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function seedSampleData() {
+      const ym = document.getElementById("month-picker").value || getLocalYearMonth();
+      state.transactions = [
+        { id: "tx_1", type: "income", amount: 38500, merchant: "บริษัท เทคไทย จำกัด (เงินเดือน)", categoryId: "cat_salary", bank: "กสิกรไทย (K PLUS)", ref: "202612019981", date: `${ym}-01`, time: "08:30", note: "เงินเดือนประจำเดือน" },
+        { id: "tx_2", type: "expense", amount: 185, merchant: "Cafe Amazon ปตท.", categoryId: "cat_food", bank: "ไทยพาณิชย์ (SCB)", ref: "202612031120", date: `${ym}-03`, time: "09:15", note: "กาแฟและเบเกอรี่" },
+        { id: "tx_3", type: "expense", amount: 1240, merchant: "การไฟฟ้านครหลวง (MEA)", categoryId: "cat_bill", bank: "กสิกรไทย (K PLUS)", ref: "202612054412", date: `${ym}-05`, time: "19:40", note: "ค่าไฟประจำเดือน" },
+        { id: "tx_4", type: "expense", amount: 650, merchant: "BTS Skytrain / Grab", categoryId: "cat_travel", bank: "TrueMoney", ref: "202612087710", date: `${ym}-08`, time: "08:05", note: "เติมบัตรเดินทาง" },
+        { id: "tx_5", type: "expense", amount: 4890, merchant: "Shopee Thailand", categoryId: "cat_shop", bank: "กสิกรไทย (K PLUS)", ref: "202612108892", date: `${ym}-10`, time: "21:12", note: "ซื้อของใช้เข้าบ้าน" },
+        { id: "tx_6", type: "expense", amount: 420, merchant: "ร้านอาหารตามสั่ง & 7-Eleven", categoryId: "cat_food", bank: "กรุงไทย (NEXT)", ref: "202612125531", date: `${ym}-12`, time: "12:30", note: "อาหารกลางวัน" },
+      ];
+      state.budgets = [
+        { id: "b_1", categoryId: "ALL", month: ym, limit: 15000, threshold: 80 },
+        { id: "b_2", categoryId: "cat_shop", month: ym, limit: 4500, threshold: 80 },
+      ];
+      saveState();
+    }
+
+    // =========================================================================
+    // 3. AUTHENTICATION HANDLERS
+    // =========================================================================
+    document.getElementById("auth-form").addEventListener("submit", function (e) {
+      e.preventDefault();
+      const name = document.getElementById("auth-name").value.trim();
+      const email = document.getElementById("auth-email").value.trim();
+      state.user = { name, email };
+      if (state.transactions.length === 0) seedSampleData();
+      saveState();
+      renderApp();
+    });
+
+    function quickDemoLogin() {
+      state.user = { name: "สมชาย ใจดี (Demo)", email: "demo@sliptrack.app" };
+      seedSampleData();
+      saveState();
+      renderApp();
+    }
+
+    function logout() {
+      state.user = null;
+      saveState();
+      renderApp();
+    }
+
+    // =========================================================================
+    // 4. THAI SLIP QR + PREPROCESSED OCR + AUTO-FOLDER + LIVE CAMERA ENGINE
+    // =========================================================================
+    const THAI_MONTHS = {
+      "ม.ค.": "01", "ม.ค": "01", "มกราคม": "01", "jan": "01", "january": "01",
+      "ก.พ.": "02", "ก.พ": "02", "กุมภาพันธ์": "02", "feb": "02", "february": "02",
+      "มี.ค.": "03", "มี.ค": "03", "มีนาคม": "03", "mar": "03", "march": "03",
+      "เม.ย.": "04", "เม.ย": "04", "เมษายน": "04", "apr": "04", "april": "04",
+      "พ.ค.": "05", "พ.ค": "05", "พฤษภาคม": "05", "may": "05",
+      "มิ.ย.": "06", "มิ.ย": "06", "มิถุนายน": "06", "jun": "06", "june": "06",
+      "ก.ค.": "07", "ก.ค": "07", "กรกฎาคม": "07", "jul": "07", "july": "07",
+      "ส.ค.": "08", "ส.ค": "08", "สิงหาคม": "08", "aug": "08", "august": "08",
+      "ก.ย.": "09", "ก.ย": "09", "กันยายน": "09", "sep": "09", "sept": "09", "september": "09",
+      "ต.ค.": "10", "ต.ค": "10", "ตุลาคม": "10", "oct": "10", "october": "10",
+      "พ.ย.": "11", "พ.ย": "11", "พฤศจิกายน": "11", "nov": "11", "november": "11",
+      "ธ.ค.": "12", "ธ.ค": "12", "ธันวาคม": "12", "dec": "12", "december": "12",
+    };
+
+    const BOT_BANK_CODES = {
+      "002": "กรุงเทพ (BBL)",
+      "004": "กสิกรไทย (K PLUS)",
+      "006": "กรุงไทย (Krungthai)",
+      "011": "ทหารไทยธนชาต (ttb)",
+      "014": "ไทยพาณิชย์ (SCB)",
+      "017": "ซิตี้แบงก์ (Citibank)",
+      "020": "สแตนดาร์ดชาร์เตอร์ด",
+      "022": "ซีไอเอ็มบี ไทย (CIMB)",
+      "024": "ยูโอบี (UOB)",
+      "025": "กรุงศรี (BAY)",
+      "030": "ออมสิน (GSB)",
+      "033": "ธอส. (GHB)",
+      "034": "ธ.ก.ส. (BAAC)",
+      "065": "ธนชาต (TBANK)",
+      "066": "อิสลามแห่งประเทศไทย",
+      "067": "ทิสโก้ (TISCO)",
+      "069": "เกียรตินาคินภัทร (KKP)",
+      "070": "ไอซีบีซี (ICBC)",
+      "071": "ไทยเครดิต (TCR)",
+      "073": "แลนด์ แอนด์ เฮ้าส์ (LH Bank)",
+    };
+
+    let ocrWorkerPromise = null;
+    let currentSlipSession = null; // { source, previewDataUrl, rotationDeg }
+    let pendingReviewQueue = [];
+
+    function parseTLV(str) {
+      const result = {};
+      let i = 0;
+      while (i + 4 <= str.length) {
+        const tag = str.slice(i, i + 2);
+        const lenStr = str.slice(i + 2, i + 4);
+        if (!/^\d{2}$/.test(lenStr)) break;
+        const len = parseInt(lenStr, 10);
+        if (i + 4 + len > str.length) break;
+        result[tag] = str.slice(i + 4, i + 4 + len);
+        i += 4 + len;
+      }
+      return result;
+    }
+
+    function parseThaiSlipQR(qrText) {
+      if (!qrText || typeof qrText !== "string") return null;
+      const trimmed = qrText.trim();
+      const top = parseTLV(trimmed);
+
+      // 1. BOT Thai e-Slip Mini-QR (Tag 00 contains API ID 000001 + Bank Code + Ref No)
+      if (top["00"] && top["00"].includes("000001")) {
+        const sub = parseTLV(top["00"]);
+        const bankCode = sub["01"] || "";
+        const refNo = (sub["02"] || "").trim();
+        if (bankCode || refNo) {
+          return {
+            kind: "eslip",
+            raw: trimmed,
+            bankCode,
+            bank: BOT_BANK_CODES[bankCode] || (bankCode ? `ธนาคาร (${bankCode})` : ""),
+            refNo,
+            amount: null,
+            merchant: ""
+          };
+        }
+      }
+
+      // 2. EMVCo PromptPay / Merchant Payment QR (starts with 000201)
+      if (trimmed.startsWith("000201")) {
+        const amt = top["54"] ? parseFloat(top["54"]) : null;
+        const merchant = (top["59"] || "").trim();
+        return {
+          kind: "promptpay",
+          raw: trimmed,
+          bankCode: "",
+          bank: "PromptPay / โอนเงิน",
+          refNo: "",
+          amount: amt && !isNaN(amt) && amt > 0 ? amt : null,
+          merchant
+        };
+      }
+
+      return null;
+    }
+
+    function scanQRFromCanvas(canvas) {
+      if (typeof jsQR !== "function") return null;
+      const tryRegion = (sx, sy, sw, sh, invert = false) => {
+        const tmp = document.createElement("canvas");
+        tmp.width = sw;
+        tmp.height = sh;
+        const tctx = tmp.getContext("2d", { willReadFrequently: true });
+        tctx.drawImage(canvas, sx, sy, sw, sh, 0, 0, sw, sh);
+        const imgData = tctx.getImageData(0, 0, sw, sh);
+        if (invert) {
+          const d = imgData.data;
+          for (let i = 0; i < d.length; i += 4) {
+            d[i] = 255 - d[i];
+            d[i + 1] = 255 - d[i + 1];
+            d[i + 2] = 255 - d[i + 2];
+          }
+        }
+        return jsQR(imgData.data, sw, sh, { inversionAttempts: "attemptBoth" });
+      };
+
+      const w = canvas.width;
+      const h = canvas.height;
+      // Try full image first
+      let code = tryRegion(0, 0, w, h);
+      if (code && code.data) return code.data;
+
+      // Bank e-slips often place small QR in bottom half / bottom-right corner
+      if (h > 400) {
+        const halfY = Math.floor(h * 0.42);
+        code = tryRegion(0, halfY, w, h - halfY);
+        if (code && code.data) return code.data;
+      }
+      return null;
+    }
+
+    async function loadImageToCanvas(source, rotationDeg = 0, cropRect = null) {
+      let bitmap = null;
+      let fallbackImg = null;
+      let srcW = 0;
+      let srcH = 0;
+
+      if (source instanceof HTMLCanvasElement) {
+        fallbackImg = source;
+        srcW = source.width;
+        srcH = source.height;
+      } else if (typeof createImageBitmap === "function") {
+        try {
+          bitmap = await createImageBitmap(source, { imageOrientation: "from-image" });
+          srcW = bitmap.width;
+          srcH = bitmap.height;
+        } catch (e) {
+          bitmap = null;
+        }
+      }
+
+      if (!bitmap && !fallbackImg) {
+        const url = source instanceof Blob ? URL.createObjectURL(source) : String(source);
+        fallbackImg = await new Promise((resolve, reject) => {
+          const img = new Image();
+          img.onload = () => resolve(img);
+          img.onerror = () => reject(new Error("ไม่สามารถโหลดไฟล์ภาพได้"));
+          img.src = url;
+        });
+        if (source instanceof Blob) URL.revokeObjectURL(url);
+        srcW = fallbackImg.naturalWidth || fallbackImg.width;
+        srcH = fallbackImg.naturalHeight || fallbackImg.height;
+      }
+
+      const drawable = bitmap || fallbackImg;
+      const sx = cropRect ? Math.max(0, Math.floor(cropRect.x)) : 0;
+      const sy = cropRect ? Math.max(0, Math.floor(cropRect.y)) : 0;
+      const sw = cropRect ? Math.min(srcW - sx, Math.floor(cropRect.w)) : srcW;
+      const sh = cropRect ? Math.min(srcH - sy, Math.floor(cropRect.h)) : srcH;
+
+      const rot = ((rotationDeg % 360) + 360) % 360;
+      const isRightAngle = rot === 90 || rot === 270;
+      const outBaseW = isRightAngle ? sh : sw;
+      const outBaseH = isRightAngle ? sw : sh;
+
+      // Optimal OCR scale: max side 1600px, min side >= 700px when tiny
+      const maxDim = Math.max(outBaseW, outBaseH);
+      let scale = 1;
+      if (maxDim > 1600) scale = 1600 / maxDim;
+      else if (maxDim < 650) scale = Math.min(2.2, 1000 / Math.max(1, maxDim));
+
+      const ocrW = Math.max(1, Math.round(outBaseW * scale));
+      const ocrH = Math.max(1, Math.round(outBaseH * scale));
+
+      const ocrCanvas = document.createElement("canvas");
+      ocrCanvas.width = ocrW;
+      ocrCanvas.height = ocrH;
+      const ctx = ocrCanvas.getContext("2d", { willReadFrequently: true });
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, ocrW, ocrH);
+      ctx.save();
+      ctx.translate(ocrW / 2, ocrH / 2);
+      ctx.rotate((rot * Math.PI) / 180);
+      const drawW = isRightAngle ? ocrH : ocrW;
+      const drawH = isRightAngle ? ocrW : ocrH;
+      ctx.drawImage(drawable, sx, sy, sw, sh, -drawW / 2, -drawH / 2, drawW, drawH);
+      ctx.restore();
+
+      if (bitmap && typeof bitmap.close === "function") bitmap.close();
+
+      // Build compressed preview DataURL (max 900px)
+      const prevMax = 900;
+      const prevScale = Math.min(1, prevMax / Math.max(ocrW, ocrH));
+      const prevCanvas = document.createElement("canvas");
+      prevCanvas.width = Math.max(1, Math.round(ocrW * prevScale));
+      prevCanvas.height = Math.max(1, Math.round(ocrH * prevScale));
+      prevCanvas.getContext("2d").drawImage(ocrCanvas, 0, 0, prevCanvas.width, prevCanvas.height);
+      const previewDataUrl = prevCanvas.toDataURL("image/jpeg", 0.84);
+
+      return { ocrCanvas, previewDataUrl };
+    }
+
+    function createEnhancedOcrCanvas(srcCanvas, mode = "grayscale") {
+      const w = srcCanvas.width;
+      const h = srcCanvas.height;
+      const out = document.createElement("canvas");
+      out.width = w;
+      out.height = h;
+      const octx = out.getContext("2d", { willReadFrequently: true });
+      octx.drawImage(srcCanvas, 0, 0);
+
+      const img = octx.getImageData(0, 0, w, h);
+      const d = img.data;
+      const total = w * h;
+      const gray = new Uint8Array(total);
+      const hist = new Uint32Array(256);
+      let lumSum = 0;
+
+      for (let i = 0, p = 0; i < total; i++, p += 4) {
+        const g = Math.round(0.299 * d[p] + 0.587 * d[p + 1] + 0.114 * d[p + 2]);
+        gray[i] = g;
+        hist[g]++;
+        lumSum += g;
+      }
+
+      // Auto-invert dark-mode slips so text is dark on light paper
+      const meanLum = lumSum / Math.max(1, total);
+      const invert = meanLum < 105;
+
+      // Percentile contrast stretch (2% - 98%)
+      let lo = 0, hi = 255, acc = 0;
+      const loTarget = total * 0.02;
+      const hiTarget = total * 0.98;
+      for (let v = 0; v < 256; v++) {
+        acc += hist[v];
+        if (acc >= loTarget) { lo = v; break; }
+      }
+      acc = 0;
+      for (let v = 255; v >= 0; v--) {
+        acc += hist[v];
+        if (total - acc <= hiTarget) { hi = v; break; }
+      }
+      const span = Math.max(20, hi - lo);
+
+      for (let i = 0; i < total; i++) {
+        let g = Math.min(255, Math.max(0, Math.round(((gray[i] - lo) * 255) / span)));
+        if (invert) g = 255 - g;
+        gray[i] = g;
+      }
+
+      if (mode === "adaptive") {
+        // Bradley-Roth integral image adaptive thresholding for shadowed paper slips
+        const integral = new Float64Array(total);
+        for (let y = 0; y < h; y++) {
+          let rowSum = 0;
+          const rowOffset = y * w;
+          for (let x = 0; x < w; x++) {
+            rowSum += gray[rowOffset + x];
+            integral[rowOffset + x] = (y > 0 ? integral[(y - 1) * w + x] : 0) + rowSum;
+          }
+        }
+        const radius = Math.max(10, Math.min(36, Math.floor(Math.min(w, h) / 28)));
+        const t = 0.11;
+        for (let y = 0; y < h; y++) {
+          const y1 = Math.max(0, y - radius);
+          const y2 = Math.min(h - 1, y + radius);
+          const rowOffset = y * w;
+          for (let x = 0; x < w; x++) {
+            const x1 = Math.max(0, x - radius);
+            const x2 = Math.min(w - 1, x + radius);
+            const count = (x2 - x1 + 1) * (y2 - y1 + 1);
+            const sum =
+              integral[y2 * w + x2] -
+              (y1 > 0 ? integral[(y1 - 1) * w + x2] : 0) -
+              (x1 > 0 ? integral[y2 * w + (x1 - 1)] : 0) +
+              (y1 > 0 && x1 > 0 ? integral[(y1 - 1) * w + (x1 - 1)] : 0);
+            const val = gray[rowOffset + x] * count < sum * (1 - t) ? 0 : 255;
+            const p = (rowOffset + x) * 4;
+            d[p] = d[p + 1] = d[p + 2] = val;
+            d[p + 3] = 255;
+          }
+        }
+      } else {
+        for (let i = 0, p = 0; i < total; i++, p += 4) {
+          d[p] = d[p + 1] = d[p + 2] = gray[i];
+          d[p + 3] = 255;
+        }
+      }
+
+      octx.putImageData(img, 0, 0);
+      return out;
+    }
+
+    let currentOcrProgressCb = null;
+
+    async function getOcrWorker(onProgress) {
+      currentOcrProgressCb = onProgress || null;
+      if (!ocrWorkerPromise) {
+        ocrWorkerPromise = (async () => {
+          const worker = await Tesseract.createWorker("tha+eng", 1, {
+            workerBlobURL: true,
+            logger: (m) => {
+              if (currentOcrProgressCb) currentOcrProgressCb(m);
+            }
+          });
+          return worker;
+        })().catch(err => {
+          ocrWorkerPromise = null;
+          throw err;
+        });
+      }
+      return ocrWorkerPromise;
+    }
+
+    function normalizeOcrNumbers(text) {
+      // Compose Thai Sara Am (\u0E4D\u0E32 -> ำ) & collapse stray spaces around commas/dots inside numbers
+      return (text || "")
+        .normalize("NFC")
+        .replace(/\u0E4D\u0E32/g, "ำ")
+        .replace(/(\d)\s*,\s*(\d{3})/g, "$1,$2")
+        .replace(/(\d)\s*\.\s*(\d{2})\b/g, "$1.$2");
+    }
+
+    function parseThaiSlipRuleEngine(rawText, qrInfo = null) {
+      const normalized = normalizeOcrNumbers(rawText || "");
+      const lines = normalized.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const joined = lines.join(" ");
+      const compactThai = joined.replace(/([\u0E00-\u0E7F])\s+([\u0E00-\u0E7F])/g, "$1$2");
+
+      // 1. Bank / Channel Detection (QR takes precedence if BOT code matched)
+      let bank = (qrInfo && qrInfo.bank) ? qrInfo.bank : "";
+      if (!bank || bank === "PromptPay / โอนเงิน") {
+        const bankRules = [
+          [/(กสิกร|k\s*plus|kbank|kasikorn)/i, "กสิกรไทย (K PLUS)"],
+          [/(ไทยพาณิชย์|scb|scbeasy)/i, "ไทยพาณิชย์ (SCB)"],
+          [/(กรุงไทย|krungthai|ktb|next)/i, "กรุงไทย (Krungthai)"],
+          [/(กรุงเทพ|bangkok\s*bank|bbl)/i, "กรุงเทพ (BBL)"],
+          [/(กรุงศรี|krungsri|bay)/i, "กรุงศรี (BAY)"],
+          [/(ทหารไทย|ธนชาต|ttb)/i, "ทหารไทยธนชาต (ttb)"],
+          [/(ออมสิน|gsb|mymo)/i, "ออมสิน (GSB)"],
+          [/(ธ\.ก\.ส\.|baac)/i, "ธ.ก.ส. (BAAC)"],
+          [/(ธอส\.|ghb)/i, "ธอส. (GHB)"],
+          [/(uob|ยูโอบี)/i, "ยูโอบี (UOB)"],
+          [/(cimb|ซีไอเอ็มบี)/i, "ซีไอเอ็มบี (CIMB)"],
+          [/(truemoney|ทรูมันนี่)/i, "TrueMoney"],
+          [/(shopeepay|rabbit\s*line)/i, "E-Wallet"],
+          [/(พร้อมเพย์|promptpay)/i, "PromptPay / โอนเงิน"],
+          [/(เงินสด|cash|เงินทอน)/i, "เงินสด / ใบเสร็จ"],
+          [/(visa|mastercard|credit\s*card|บัตรเครดิต)/i, "บัตรเครดิต/เดบิต"],
+        ];
+        for (const [regex, name] of bankRules) {
+          if (regex.test(joined) || regex.test(compactThai)) { bank = name; break; }
+        }
+        if (!bank) bank = "PromptPay / โอนเงิน";
+      }
+
+      // 2. Scored Amount Detection (handles e-slips + paper retail/ATM receipts)
+      let amount = (qrInfo && qrInfo.amount) ? qrInfo.amount : null;
+      if (!amount) {
+        const candidates = [];
+        lines.forEach((line, idx) => {
+          const lineCompact = line.replace(/\s+/g, "");
+          const isExclude = /(เงินทอน|change|ทอน|ภาษี|vat|เลขที่|อ้างอิง|ref|โทร|tel|tax\s*id|ประจำตัวผู้เสียภาษี|ส่วนลด|discount)/i.test(line) ||
+            /(เงินทอน|ภาษี|เลขประจำตัว)/i.test(lineCompact);
+
+          const decMatches = [...line.matchAll(/([0-9]{1,3}(?:,[0-9]{3})*\.[0-9]{2}|[0-9]+\.[0-9]{2})\b/g)];
+          const intMatches = [...line.matchAll(/(?:จำนวนเงิน|ยอดโอน|ยอดสุทธิ|รวมทั้งสิ้น|รวมทั้งหมด|amount|thb|฿)\s*[:\-]?\s*([0-9]{1,3}(?:,[0-9]{3})*)\b|([0-9]{1,3}(?:,[0-9]{3})*)\s*(?:บาท|thb)/gi)];
+
+          const pushCand = (rawNum, baseScore) => {
+            const val = parseFloat(String(rawNum).replace(/,/g, ""));
+            if (!val || isNaN(val) || val <= 0 || val > 10000000) return;
+            let score = baseScore;
+            if (/(ยอดสุทธิ|รวมทั้งสิ้น|รวมทั้งหมด|ยอดชำระ|จำนวนเงิน|ยอดโอน|grand\s*total|net\s*total|net\s*amount|amount\s*paid)/i.test(line) ||
+                /(ยอดสุทธิ|รวมทั้งสิ้น|รวมทั้งหมด|จำนวนเงิน|ยอดโอน)/i.test(lineCompact)) score += 60;
+            else if (/(จำนวน|รวมเงิน|total|amount|subtotal|โอน|ชำระ)/i.test(line)) score += 35;
+            if (/(บาท|thb|baht|฿)/i.test(line)) score += 25;
+            if (isExclude) score -= 70;
+            // On retail slips, totals are near middle/bottom; on bank e-slips, amount is prominent
+            score += Math.min(10, idx * 0.5);
+            candidates.push({ val, score });
+          };
+
+          decMatches.forEach(m => pushCand(m[1], 40));
+          intMatches.forEach(m => pushCand(m[1] || m[2], 25));
+        });
+
+        if (candidates.length > 0) {
+          candidates.sort((a, b) => b.score - a.score || b.val - a.val);
+          if (candidates[0].score > -20) amount = candidates[0].val;
+        }
+      }
+
+      // 3. Date Detection (Thai BE, Eng months, numeric DD/MM/YYYY & YYYY-MM-DD)
+      let txDate = getLocalISODate();
+      const normalizeYear = (yRaw) => {
+        let y = parseInt(yRaw, 10);
+        if (y < 100) y = y > 40 ? 2500 + y - 543 : 2000 + y;
+        else if (y > 2400) y -= 543;
+        return y;
+      };
+      const isValidDate = (y, m, d) => y >= 2015 && y <= 2035 && m >= 1 && m <= 12 && d >= 1 && d <= 31;
+
+      const mKeys = Object.keys(THAI_MONTHS).sort((a, b) => b.length - a.length).map(k => k.replace(".", "\\.")).join("|");
+      const mThai = joined.match(new RegExp(`(\\d{1,2})\\s*(${mKeys})\\s*(\\d{2,4})`, "i"));
+      if (mThai) {
+        const dNum = parseInt(mThai[1], 10);
+        const mRaw = mThai[2].toLowerCase();
+        const mStr = THAI_MONTHS[mRaw] || THAI_MONTHS[mRaw + "."] || THAI_MONTHS[mRaw.replace(/\.$/, "")] || "01";
+        const yNum = normalizeYear(mThai[3]);
+        if (isValidDate(yNum, parseInt(mStr, 10), dNum)) {
+          txDate = `${String(yNum).padStart(4, "0")}-${mStr}-${String(dNum).padStart(2, "0")}`;
+        }
+      } else {
+        const mNum = joined.match(/\b(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})\b/);
+        const mIso = joined.match(/\b(20\d{2})[\/\-](\d{1,2})[\/\-](\d{1,2})\b/);
+        if (mIso) {
+          const yNum = parseInt(mIso[1], 10), mVal = parseInt(mIso[2], 10), dNum = parseInt(mIso[3], 10);
+          if (isValidDate(yNum, mVal, dNum)) {
+            txDate = `${yNum}-${String(mVal).padStart(2, "0")}-${String(dNum).padStart(2, "0")}`;
+          }
+        } else if (mNum) {
+          const dNum = parseInt(mNum[1], 10), mVal = parseInt(mNum[2], 10), yNum = normalizeYear(mNum[3]);
+          if (isValidDate(yNum, mVal, dNum)) {
+            txDate = `${yNum}-${String(mVal).padStart(2, "0")}-${String(dNum).padStart(2, "0")}`;
+          }
+        }
+      }
+
+      // 4. Time Detection (strictly avoid mistaking prices like 12.50 for 12:50)
+      let txTime = getLocalTimeHHMM();
+      const mTimeColon = joined.match(/(?:เวลา|time)?\s*([01]?\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?\s*(?:น\.|am|pm)?/i);
+      const mTimeThai = joined.match(/([01]?\d|2[0-3])\.([0-5]\d)\s*น\./i);
+      const mTimePicked = mTimeColon || mTimeThai;
+      if (mTimePicked) {
+        let hh = parseInt(mTimePicked[1], 10);
+        const mm = mTimePicked[2];
+        if (/pm/i.test(mTimePicked[0]) && hh < 12) hh += 12;
+        if (/am/i.test(mTimePicked[0]) && hh === 12) hh = 0;
+        txTime = `${String(hh).padStart(2, "0")}:${mm}`;
+      }
+
+      // 5. Reference Number (QR refNo takes precedence)
+      let refNo = (qrInfo && qrInfo.refNo) ? qrInfo.refNo : "";
+      if (!refNo) {
+        const mRef = joined.match(/(?:เลขที่รายการ|รหัสอ้างอิง|เลขที่อ้างอิง|หมายเลขอ้างอิง|ref(?:\s*no)?|transaction\s*id|trace\s*no)\s*[:\.\-#]?\s*([A-Za-z0-9]{6,32})/i);
+        if (mRef) refNo = mRef[1];
+      }
+
+      // 6. Merchant / Recipient / Store
+      let merchant = (qrInfo && qrInfo.merchant) ? qrInfo.merchant : "";
+      if (!merchant) {
+        for (let i = 0; i < lines.length; i++) {
+          if (/(?:ไปยัง|ผู้รับ|โอนไปยัง|รับเงิน|to\s*:|ชื่อบัญชี|ร้านค้า)/i.test(lines[i])) {
+            const cleaned = lines[i].replace(/.*(?:ไปยัง|ผู้รับ|โอนไปยัง|รับเงิน|to|ชื่อบัญชี|ร้านค้า)\s*[:\-]?\s*/i, "").trim();
+            if (cleaned.length >= 2 && !/^[xX\d\-\s\.]+$/.test(cleaned) && !/(ธนาคาร|พร้อมเพย์|promptpay)/i.test(cleaned)) {
+              merchant = cleaned;
+              break;
+            } else if (lines[i + 1] && lines[i + 1].length >= 2 && !/^[xX\d\-\s\.]+$/.test(lines[i + 1])) {
+              merchant = lines[i + 1];
+              break;
+            }
+          }
+        }
+      }
+      if (!merchant) {
+        const brandPatterns = [
+          [/7[\s\-]*eleven|cp\s*all|เซเว่น/i, "7-Eleven"],
+          [/cafe\s*amazon|คาเฟ่\s*อเมซอน/i, "Cafe Amazon"],
+          [/starbucks/i, "Starbucks"],
+          [/lotus|โลตัส/i, "Lotus's"],
+          [/big\s*c|บิ๊กซี/i, "Big C"],
+          [/makro|แม็คโคร/i, "Makro"],
+          [/tops|ท็อปส์/i, "Tops"],
+          [/grab/i, "Grab"],
+          [/shopee/i, "Shopee"],
+          [/lazada/i, "Lazada"],
+          [/ptt|ปตท/i, "PTT Station"],
+          [/watsons/i, "Watsons"],
+          [/boots/i, "Boots"],
+        ];
+        for (const [re, brand] of brandPatterns) {
+          if (re.test(joined)) { merchant = brand; break; }
+        }
+      }
+      if (!merchant) {
+        const personLine = lines.find(l => /^(นาย|นางสาว|นาง|น\.ส\.|บริษัท|บจก\.|หจก\.|ร้าน|MR\.|MS\.|MRS\.)/i.test(l));
+        if (personLine) {
+          merchant = personLine;
+        } else {
+          // Retail receipt header heuristic (first readable non-generic line)
+          const headerLine = lines.slice(0, 4).find(l =>
+            l.length >= 3 && l.length <= 45 &&
+            !/(ใบเสร็จ|tax\s*inv|abb|pos|slip|โอนเงินสำเร็จ|receipt|วันที่|date|time|tel|โทร)/i.test(l) &&
+            !/^[\d\W]+$/.test(l)
+          );
+          merchant = headerLine || "โอนเงินผ่านธนาคาร";
+        }
+      }
+
+      // 7. Type & Category Classification
+      const type = /(เงินเข้า|ได้รับเงิน|รับโอนจาก|โอนเงินเข้า)/i.test(joined) ? "income" : "expense";
+      const combined = `${merchant} ${joined}`.toLowerCase();
+      let categoryId = type === "income" ? "cat_other_in" : "cat_transfer";
+      if (type === "income") {
+        if (/(เงินเดือน|salary|payroll|บริษัท|บจก|จำกัด)/i.test(combined)) categoryId = "cat_salary";
+      } else {
+        if (/(อาหาร|ก๋วยเตี๋ยว|ข้าว|กาแฟ|ชา|ขนม|เบเกอรี่|cafe|coffee|amazon|starbucks|7-eleven|7[\s\-]*11|เซเว่น|food|grabfood|lineman|mk|kfc|mcdonald|shabu|สุกี้|ส้มตำ|ร้านอาหาร)/i.test(combined)) categoryId = "cat_food";
+        else if (/(เดินทาง|bts|mrt|grab|bolt|น้ำมัน|ปตท|ptt|บางจาก|shell|caltex|ทางด่วน|จอดรถ|รถไฟฟ้า|ตั๋ว)/i.test(combined)) categoryId = "cat_travel";
+        else if (/(shopee|lazada|tiktok|central|ห้าง|shop|store|โลตัส|lotus|บิ๊กซี|big\s*c|makro|tops|uniqlo|ikea)/i.test(combined)) categoryId = "cat_shop";
+        else if (/(การไฟฟ้า|การประปา|ais|true|dtac|internet|เน็ต|บิล|ค่าไฟ|ค่าน้ำ|ค่าโทรศัพท์|มือถือ)/i.test(combined)) categoryId = "cat_bill";
+        else if (/(โรงพยาบาล|คลินิก|เภสัช|ร้านยา|ยา|หมอ|ทันตกรรม|dental|hospital|clinic|watsons|boots|pharmacy)/i.test(combined)) categoryId = "cat_health";
+      }
+
+      return { type, amount, merchant, bank, refNo, txDate, txTime, categoryId };
+    }
+
+    function isLikelySlip(rawText, qrInfo, fileName = "") {
+      if (qrInfo && (qrInfo.kind === "eslip" || qrInfo.kind === "promptpay")) return true;
+      if (/(slip|kplus|scb|ktb|bbl|bay|ttb|mymo|promptpay|receipt|transfer)/i.test(fileName)) return true;
+      const text = normalizeOcrNumbers(rawText || "");
+      const compact = text.replace(/\s+/g, "");
+      const hasKeyword = /(โอนเงิน|สำเร็จ|จำนวนเงิน|รหัสอ้างอิง|เลขที่รายการ|พร้อมเพย์|promptpay|กสิกร|ไทยพาณิชย์|กรุงไทย|กรุงเทพ|กรุงศรี|ออมสิน|ธนชาต|k\s*plus|scb|krungthai|truemoney|ยอดสุทธิ|รวมทั้งสิ้น|ใบเสร็จ|tax\s*inv|amount|thb|บาท)/i.test(text) ||
+        /(โอนเงิน|จำนวนเงิน|รหัสอ้างอิง|ยอดสุทธิ|รวมทั้งสิ้น|ใบเสร็จ)/i.test(compact);
+      return hasKeyword;
+    }
+
+    async function analyzeSlipWithOptionalOpenAI(rawText, previewDataUrl = "", qrInfo = null) {
+      const ruleParsed = parseThaiSlipRuleEngine(rawText, qrInfo);
+      if (!state.openaiKey || !state.openaiKey.startsWith("sk-")) {
+        return ruleParsed;
+      }
+      try {
+        const promptText = `วิเคราะห์สลิปธนาคารไทยหรือใบเสร็จนี้และตอบกลับเป็น JSON เท่านั้น:
+หมวดหมู่ที่ใช้ได้: ${JSON.stringify(state.categories.map(c => ({ id: c.id, name: c.name, type: c.type })))}
+ข้อมูล QR (ถ้ามี): ${qrInfo ? JSON.stringify(qrInfo) : "ไม่มี"}
+ข้อความ OCR: """${rawText}"""
+JSON: {"type":"expense|income","amount":number|null,"merchant":"string","bank":"string","refNo":"string","txDate":"YYYY-MM-DD","txTime":"HH:MM","categoryId":"string"}`;
+
+        const userContent = previewDataUrl
+          ? [
+              { type: "text", text: promptText },
+              { type: "image_url", image_url: { url: previewDataUrl, detail: "low" } }
+            ]
+          : promptText;
+
+        const res = await fetch("https://api.openai.com/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${state.openaiKey}`
+          },
+          body: JSON.stringify({
+            model: "gpt-4o-mini",
+            response_format: { type: "json_object" },
+            temperature: 0.1,
+            messages: [{ role: "user", content: userContent }]
+          })
+        });
+        if (!res.ok) return ruleParsed;
+        const data = await res.json();
+        const ai = JSON.parse(data.choices[0].message.content);
+        const validCat = state.categories.some(c => c.id === ai.categoryId) ? ai.categoryId : ruleParsed.categoryId;
+        return {
+          type: ai.type === "income" ? "income" : "expense",
+          amount: ai.amount ? Number(ai.amount) : ruleParsed.amount,
+          merchant: ai.merchant || ruleParsed.merchant,
+          bank: (qrInfo && qrInfo.bank && qrInfo.kind === "eslip") ? qrInfo.bank : (ai.bank || ruleParsed.bank),
+          refNo: (qrInfo && qrInfo.refNo) ? qrInfo.refNo : (ai.refNo || ruleParsed.refNo),
+          txDate: /^\d{4}-\d{2}-\d{2}$/.test(ai.txDate || "") ? ai.txDate : ruleParsed.txDate,
+          txTime: /^\d{2}:\d{2}$/.test(ai.txTime || "") ? ai.txTime : ruleParsed.txTime,
+          categoryId: validCat
+        };
+      } catch (e) {
+        return ruleParsed;
+      }
+    }
+
+    function findDuplicateSlipMessage(parsed) {
+      if (parsed.refNo) {
+        const normRef = parsed.refNo.trim().toLowerCase();
+        const dup = state.transactions.find(t => t.ref && t.ref.trim().toLowerCase() === normRef);
+        if (dup) return `พบเลขอ้างอิง ${parsed.refNo} ซ้ำกับรายการ "${dup.merchant}" ในระบบแล้ว`;
+      }
+      if (parsed.amount) {
+        const dup2 = state.transactions.find(t =>
+          Math.abs(Number(t.amount) - Number(parsed.amount)) < 0.005 &&
+          t.date === parsed.txDate &&
+          t.time === parsed.txTime
+        );
+        if (dup2) return `พบยอดเงิน ฿${Number(parsed.amount).toLocaleString()} วันที่ ${parsed.txDate} เวลา ${parsed.txTime} ซ้ำกับรายการ "${dup2.merchant}"`;
+      }
+      return "";
+    }
+
+    async function recognizeSlipSource(source, { rotationDeg = 0, cropRect = null, progressLabel = "กำลังอ่านสลิป..." } = {}) {
+      const box = document.getElementById("ocr-progress-box");
+      const bar = document.getElementById("ocr-progress-bar");
+      const pctText = document.getElementById("ocr-pct-text");
+      const statusLabel = document.getElementById("ocr-status-label");
+
+      box.classList.remove("hidden");
+      statusLabel.textContent = progressLabel;
+      bar.style.width = "10%";
+      pctText.textContent = "10%";
+
+      const { ocrCanvas, previewDataUrl } = await loadImageToCanvas(source, rotationDeg, cropRect);
+      const qrRaw = scanQRFromCanvas(ocrCanvas);
+      const qrInfo = parseThaiSlipQR(qrRaw);
+
+      if (qrInfo) {
+        statusLabel.textContent = `${progressLabel} (พบ QR: ${qrInfo.bank})`;
+      }
+
+      const worker = await getOcrWorker((m) => {
+        if (m.status === "loading tesseract core") {
+          bar.style.width = "18%"; pctText.textContent = "18%";
+          statusLabel.textContent = "กำลังโหลดเอนจิน OCR...";
+        } else if (m.status === "loading language traineddata") {
+          const p = 20 + Math.round((m.progress || 0) * 25);
+          bar.style.width = `${p}%`; pctText.textContent = `${p}%`;
+          statusLabel.textContent = "กำลังโหลดข้อมูลภาษาไทย (ครั้งแรก)...";
+        } else if (m.status === "recognizing text") {
+          const p = 45 + Math.round((m.progress || 0) * 45);
+          bar.style.width = `${p}%`; pctText.textContent = `${p}%`;
+          statusLabel.textContent = progressLabel;
+        }
+      });
+
+      const grayCanvas = createEnhancedOcrCanvas(ocrCanvas, "grayscale");
+      const res1 = await worker.recognize(grayCanvas);
+      let rawText = (res1.data && res1.data.text) ? res1.data.text : "";
+      let parsed = await analyzeSlipWithOptionalOpenAI(rawText, previewDataUrl, qrInfo);
+
+      // Second adaptive pass if amount wasn't found (helps on shadowed/uneven paper slips)
+      if (!parsed.amount) {
+        statusLabel.textContent = `${progressLabel} (กำลังเพิ่มความคมชัดตัวอักษร...)`;
+        const adaptCanvas = createEnhancedOcrCanvas(ocrCanvas, "adaptive");
+        const res2 = await worker.recognize(adaptCanvas);
+        const rawText2 = (res2.data && res2.data.text) ? res2.data.text : "";
+        const parsed2 = parseThaiSlipRuleEngine(rawText2, qrInfo);
+        if (parsed2.amount || rawText2.length > rawText.length) {
+          rawText = rawText2;
+          parsed = parsed2;
+        }
+      }
+
+      bar.style.width = "100%";
+      pctText.textContent = "100%";
+
+      return { parsed, rawText, qrInfo, previewDataUrl };
+    }
+
+    function makeFileSignature(file) {
+      return `${file.name}|${file.size}|${file.lastModified}`;
+    }
+
+    function autoSaveParsedSlip(parsed) {
+      const payload = {
+        id: "tx_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
+        type: parsed.type || "expense",
+        amount: Number(parsed.amount),
+        merchant: (parsed.merchant || "โอนเงินผ่านธนาคาร").trim(),
+        categoryId: parsed.categoryId || (parsed.type === "income" ? "cat_other_in" : "cat_transfer"),
+        bank: (parsed.bank || "").trim(),
+        date: parsed.txDate || getLocalISODate(),
+        time: parsed.txTime || getLocalTimeHHMM(),
+        ref: (parsed.refNo || "").trim(),
+        note: parsed.qrInfo ? "สแกนอัตโนมัติ (QR + OCR)" : "สแกนอัตโนมัติ (OCR)",
+      };
+      state.transactions.unshift(payload);
+      const txMonth = payload.date.slice(0, 7);
+      const picker = document.getElementById("month-picker");
+      if (picker && txMonth && picker.value !== txMonth) {
+        picker.value = txMonth;
+      }
+      return payload;
+    }
+
+    async function processSlipFiles(fileList, { isBatch = false, skipNonSlips = false, markScanned = true } = {}) {
+      const files = Array.from(fileList || []).filter(f => /\.(jpe?g|png|webp|bmp|gif)$/i.test(f.name) || (f.type && f.type.startsWith("image/")));
+      if (files.length === 0) {
+        if (!skipNonSlips) showToast("ไม่พบไฟล์รูปภาพที่รองรับ", "warning");
+        return { added: 0, skippedDup: 0, skippedNonSlip: 0, needReview: 0 };
+      }
+
+      let added = 0, skippedDup = 0, skippedNonSlip = 0, needReview = 0;
+      const box = document.getElementById("ocr-progress-box");
+
+      try {
+        for (let i = 0; i < files.length; i++) {
+          const file = files[i];
+          const sig = makeFileSignature(file);
+          if (markScanned && state.scannedFiles[sig]) continue;
+
+          const label = files.length > 1
+            ? `กำลังอ่านสลิปอัตโนมัติ (${i + 1}/${files.length}): ${file.name}`
+            : `กำลังอ่านสลิป: ${file.name}`;
+
+          try {
+            const { parsed, rawText, qrInfo, previewDataUrl } = await recognizeSlipSource(file, { progressLabel: label });
+
+            if (markScanned) {
+              state.scannedFiles[sig] = Date.now();
+            }
+
+            if (skipNonSlips && !isLikelySlip(rawText, qrInfo, file.name)) {
+              skippedNonSlip++;
+              continue;
+            }
+
+            const dupMsg = findDuplicateSlipMessage(parsed);
+
+            if (isBatch || files.length > 1) {
+              if (dupMsg) {
+                skippedDup++;
+                continue;
+              }
+              if (state.autoSaveSlips && parsed.amount && Number(parsed.amount) > 0) {
+                autoSaveParsedSlip({ ...parsed, qrInfo });
+                added++;
+              } else {
+                pendingReviewQueue.push({
+                  ...parsed,
+                  rawText,
+                  qrInfo,
+                  dupMsg,
+                  fileName: file.name,
+                  previewDataUrl,
+                  sourceBlob: file
+                });
+                needReview++;
+              }
+            } else {
+              // Single file
+              currentSlipSession = { source: file, previewDataUrl, rotationDeg: 0 };
+              if (state.autoSaveSlips && !dupMsg && parsed.amount && Number(parsed.amount) > 0) {
+                const saved = autoSaveParsedSlip({ ...parsed, qrInfo });
+                saveState();
+                renderApp();
+                showToast(`บันทึกสลิปอัตโนมัติแล้ว: ${saved.merchant} (฿${saved.amount.toLocaleString()})`, "success");
+              } else {
+                openTxModal(null, { ...parsed, rawText, qrInfo, dupMsg, previewDataUrl });
+              }
+            }
+          } catch (fileErr) {
+            console.error("Slip error:", file.name, fileErr);
+          }
+        }
+
+        saveState();
+        renderReviewQueueBanner();
+        if (added > 0) renderApp();
+        if (isBatch || files.length > 1) {
+          const parts = [];
+          if (added > 0) parts.push(`บันทึกอัตโนมัติ ${added} ใบ`);
+          if (skippedDup > 0) parts.push(`ข้ามซ้ำ ${skippedDup} ใบ`);
+          if (skippedNonSlip > 0) parts.push(`ไม่ใช่สลิป ${skippedNonSlip} รูป`);
+          if (needReview > 0) parts.push(`รอตรวจสอบ ${needReview} ใบ`);
+          if (parts.length > 0) {
+            showToast(parts.join(" • "), added > 0 ? "success" : "info", 5500);
+          }
+        }
+      } finally {
+        box.classList.add("hidden");
+      }
+      return { added, skippedDup, skippedNonSlip, needReview };
+    }
+
+    async function handleSlipUpload(event, isBatchHint = true) {
+      const files = Array.from(event.target.files || []);
+      event.target.value = "";
+      if (!files.length) return;
+      const isBatch = isBatchHint && files.length > 1;
+      await processSlipFiles(files, {
+        isBatch,
+        skipNonSlips: files.length > 3, // When uploading a folder/many photos, filter out non-slips
+        markScanned: true
+      });
+    }
+
+    // =========================================================================
+    // 4B. AUTO-FOLDER SYNC (File System Access API + IndexedDB Persistence)
+    // =========================================================================
+    const IDB_NAME = "sliptrack_idb_v1";
+    const IDB_STORE = "handles";
+    let linkedFolderHandle = null;
+    let folderWatchTimer = null;
+    let isFolderSyncing = false;
+
+    function openHandlesDB() {
+      return new Promise((resolve, reject) => {
+        if (!("indexedDB" in window)) return reject(new Error("No IndexedDB"));
+        const req = indexedDB.open(IDB_NAME, 1);
+        req.onupgradeneeded = () => {
+          if (!req.result.objectStoreNames.contains(IDB_STORE)) {
+            req.result.createObjectStore(IDB_STORE);
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function saveFolderHandle(handle) {
+      try {
+        const db = await openHandlesDB();
+        const tx = db.transaction(IDB_STORE, "readwrite");
+        tx.objectStore(IDB_STORE).put(handle, "slipFolder");
+      } catch (e) {}
+    }
+
+    async function loadFolderHandle() {
+      try {
+        const db = await openHandlesDB();
+        return await new Promise((resolve) => {
+          const tx = db.transaction(IDB_STORE, "readonly");
+          const req = tx.objectStore(IDB_STORE).get("slipFolder");
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => resolve(null);
+        });
+      } catch (e) {
+        return null;
+      }
+    }
+
+    async function clearFolderHandle() {
+      try {
+        const db = await openHandlesDB();
+        const tx = db.transaction(IDB_STORE, "readwrite");
+        tx.objectStore(IDB_STORE).delete("slipFolder");
+      } catch (e) {}
+    }
+
+    function updateLinkedFolderUI(permissionState = "granted") {
+      const bar = document.getElementById("linked-folder-bar");
+      const nameEl = document.getElementById("linked-folder-name");
+      const dot = document.getElementById("folder-watch-dot");
+      const watchBtn = document.getElementById("auto-watch-btn");
+      if (!bar) return;
+
+      if (!linkedFolderHandle) {
+        bar.classList.add("hidden");
+        return;
+      }
+      bar.classList.remove("hidden");
+      nameEl.textContent = permissionState === "granted"
+        ? `โฟลเดอร์: ${linkedFolderHandle.name}`
+        : `โฟลเดอร์: ${linkedFolderHandle.name} (แตะ "ซิงค์เลย" เพื่ออนุญาต)`;
+      watchBtn.textContent = state.autoWatchFolder ? "เฝ้าดู: เปิด" : "เฝ้าดู: ปิด";
+      watchBtn.className = state.autoWatchFolder
+        ? "px-2 py-1 rounded-lg bg-emerald-500/35 hover:bg-emerald-500/45 font-semibold transition"
+        : "px-2 py-1 rounded-lg bg-white/15 hover:bg-white/25 font-semibold transition";
+      dot.className = (state.autoWatchFolder && permissionState === "granted")
+        ? "w-2 h-2 rounded-full bg-emerald-400 shrink-0 animate-pulse"
+        : "w-2 h-2 rounded-full bg-amber-300 shrink-0";
+    }
+
+    async function collectImagesFromDir(dirHandle, depth = 0, maxDepth = 1) {
+      const files = [];
+      for await (const entry of dirHandle.values()) {
+        if (entry.kind === "file") {
+          if (/\.(jpe?g|png|webp|bmp)$/i.test(entry.name)) {
+            const file = await entry.getFile();
+            files.push(file);
+          }
+        } else if (entry.kind === "directory" && depth < maxDepth) {
+          try {
+            const sub = await collectImagesFromDir(entry, depth + 1, maxDepth);
+            files.push(...sub);
+          } catch (e) {}
+        }
+      }
+      return files;
+    }
+
+    async function syncLinkedFolderNow(isUserGesture = false) {
+      if (!linkedFolderHandle || isFolderSyncing) return;
+      isFolderSyncing = true;
+      try {
+        let perm = await linkedFolderHandle.queryPermission({ mode: "read" });
+        if (perm !== "granted" && isUserGesture) {
+          perm = await linkedFolderHandle.requestPermission({ mode: "read" });
+        }
+        updateLinkedFolderUI(perm);
+        if (perm !== "granted") return;
+
+        const allImages = await collectImagesFromDir(linkedFolderHandle, 0, 1);
+        const unseen = allImages
+          .filter(f => !state.scannedFiles[makeFileSignature(f)])
+          .sort((a, b) => b.lastModified - a.lastModified);
+
+        if (unseen.length === 0) {
+          if (isUserGesture) showToast("ยังไม่มีสลิปใหม่ในโฟลเดอร์นี้", "info", 2800);
+          return;
+        }
+
+        let batch = unseen;
+        if (unseen.length > 25 && isUserGesture) {
+          const onlyRecent = confirm(
+            `พบภาพใหม่ที่ยังไม่เคยสแกน ${unseen.length} ไฟล์ใน "${linkedFolderHandle.name}"\n\nกด "ตกลง (OK)" เพื่อสแกนเฉพาะ 25 ไฟล์ล่าสุดก่อน (แนะนำ)\nหรือกด "ยกเลิก" เพื่อข้ามไฟล์เก่าทั้งหมดแล้วรอสแกนเฉพาะสลิปใหม่หลังจากนี้`
+          );
+          if (onlyRecent) {
+            batch = unseen.slice(0, 25);
+          } else {
+            unseen.forEach(f => { state.scannedFiles[makeFileSignature(f)] = Date.now(); });
+            saveState();
+            showToast(`ทำเครื่องหมายข้ามไฟล์เก่า ${unseen.length} ไฟล์แล้ว จะอ่านเฉพาะสลิปใหม่ตั้งแต่นี้`, "info");
+            return;
+          }
+        } else if (unseen.length > 25) {
+          batch = unseen.slice(0, 25);
+        }
+
+        await processSlipFiles(batch, {
+          isBatch: true,
+          skipNonSlips: true,
+          markScanned: true
+        });
+      } catch (err) {
+        console.error("Folder sync error:", err);
+      } finally {
+        isFolderSyncing = false;
+      }
+    }
+
+    function startFolderWatcher() {
+      if (folderWatchTimer) clearInterval(folderWatchTimer);
+      if (!linkedFolderHandle || !state.autoWatchFolder) return;
+      folderWatchTimer = setInterval(() => {
+        if (!document.hidden && state.user && linkedFolderHandle && state.autoWatchFolder) {
+          syncLinkedFolderNow(false);
+        }
+      }, 5000);
+    }
+
+    async function connectOrSyncSlipFolder() {
+      if ("showDirectoryPicker" in window) {
+        try {
+          const handle = await window.showDirectoryPicker({ id: "sliptrack-slips", mode: "read" });
+          linkedFolderHandle = handle;
+          await saveFolderHandle(handle);
+          updateLinkedFolderUI("granted");
+          startFolderWatcher();
+          await syncLinkedFolderNow(true);
+          return;
+        } catch (err) {
+          if (err && err.name === "AbortError") return;
+        }
+      }
+
+      // Fallback when File System Access API is unavailable (e.g. Android Chrome / iOS Safari)
+      const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+      const folderInput = document.getElementById("slip-folder-input");
+      if (!isMobile && "webkitdirectory" in folderInput) {
+        showToast("เบราว์เซอร์นี้ไม่รองรับการจำโฟลเดอร์อัตโนมัติ — กรุณาเลือกโฟลเดอร์สลิปเพื่อสแกนทั้งหมด", "info", 4800);
+        folderInput.click();
+      } else {
+        showToast("เบราว์เซอร์บนมือถือไม่อนุญาตให้เว็บเฝ้าดูอัลบั้มอัตโนมัติ — กรุณาเลือกหลายรูปพร้อมกัน ระบบจะอ่านและบันทึกให้อัตโนมัติทั้งหมด", "info", 5500);
+        document.getElementById("slip-file-input").click();
+      }
+    }
+
+    function toggleAutoWatch() {
+      state.autoWatchFolder = !state.autoWatchFolder;
+      saveState();
+      updateLinkedFolderUI("granted");
+      if (state.autoWatchFolder) startFolderWatcher();
+      else if (folderWatchTimer) { clearInterval(folderWatchTimer); folderWatchTimer = null; }
+    }
+
+    async function unlinkSlipFolder() {
+      linkedFolderHandle = null;
+      if (folderWatchTimer) { clearInterval(folderWatchTimer); folderWatchTimer = null; }
+      await clearFolderHandle();
+      updateLinkedFolderUI();
+    }
+
+    function toggleAutoSaveSetting(checked) {
+      state.autoSaveSlips = !!checked;
+      saveState();
+    }
+
+    async function initSavedFolderHandle() {
+      if (!("showDirectoryPicker" in window)) return;
+      const saved = await loadFolderHandle();
+      if (!saved) return;
+      linkedFolderHandle = saved;
+      try {
+        const perm = await linkedFolderHandle.queryPermission({ mode: "read" });
+        updateLinkedFolderUI(perm);
+        if (perm === "granted" && state.autoWatchFolder) {
+          startFolderWatcher();
+          syncLinkedFolderNow(false);
+        }
+      } catch (e) {
+        updateLinkedFolderUI("prompt");
+      }
+    }
+
+    async function readSlipFromClipboard() {
+      if (!navigator.clipboard || !navigator.clipboard.read) {
+        showToast("เบราว์เซอร์ไม่รองรับการอ่านคลิปบอร์ดโดยตรง — สามารถกด Ctrl+V เพื่อวางภาพสลิปได้เลย", "info");
+        return;
+      }
+      try {
+        const items = await navigator.clipboard.read();
+        const files = [];
+        for (const item of items) {
+          const imgType = item.types.find(t => t.startsWith("image/"));
+          if (imgType) {
+            const blob = await item.getType(imgType);
+            files.push(new File([blob], `clipboard_${Date.now()}.png`, { type: imgType }));
+          }
+        }
+        if (files.length === 0) {
+          showToast("ไม่พบรูปภาพสลิปในคลิปบอร์ด", "warning");
+          return;
+        }
+        await processSlipFiles(files, { isBatch: false, skipNonSlips: false, markScanned: false });
+      } catch (e) {
+        showToast("ไม่สามารถอ่านคลิปบอร์ดอัตโนมัติ (กรุณากดอนุญาต หรือกด Ctrl+V วางภาพ)", "warning");
+      }
+    }
+
+    function renderReviewQueueBanner() {
+      const el = document.getElementById("review-queue-banner");
+      if (!el) return;
+      if (pendingReviewQueue.length === 0) {
+        el.classList.add("hidden");
+        el.innerHTML = "";
+        return;
+      }
+      el.classList.remove("hidden");
+      el.innerHTML = `
+        <div class="flex items-center justify-between text-xs font-semibold text-indigo-900">
+          <span>สลิปที่รอตรวจสอบยอด/ซ้ำ (${pendingReviewQueue.length} รายการ)</span>
+          <button type="button" onclick="clearReviewQueue()" class="text-[11px] text-slate-500 hover:text-rose-600">ล้างทั้งหมด</button>
+        </div>
+        <div class="space-y-1.5">
+          ${pendingReviewQueue.slice(0, 5).map((item, idx) => `
+            <div class="bg-white rounded-xl p-2.5 border border-indigo-100 flex items-center justify-between gap-2 text-xs">
+              <div class="min-w-0">
+                <p class="font-semibold truncate text-slate-800">${escapeHtml(item.merchant || item.fileName || "สลิป")}</p>
+                <p class="text-[11px] text-slate-500 truncate">${item.dupMsg ? "อาจซ้ำในระบบ" : "กรุณาตรวจสอบยอดเงิน"}</p>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" onclick="openReviewItem(${idx})" class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-medium">ตรวจสอบ</button>
+                <button type="button" onclick="dismissReviewItem(${idx})" class="p-1 text-slate-400 hover:text-rose-600">✕</button>
+              </div>
+            </div>
+          `).join("")}
+        </div>
+      `;
+    }
+
+    function openReviewItem(index) {
+      const item = pendingReviewQueue[index];
+      if (!item) return;
+      pendingReviewQueue.splice(index, 1);
+      renderReviewQueueBanner();
+      currentSlipSession = { source: item.sourceBlob || item.previewDataUrl, previewDataUrl: item.previewDataUrl, rotationDeg: 0 };
+      openTxModal(null, item);
+    }
+
+    function dismissReviewItem(index) {
+      pendingReviewQueue.splice(index, 1);
+      renderReviewQueueBanner();
+    }
+
+    function clearReviewQueue() {
+      pendingReviewQueue = [];
+      renderReviewQueueBanner();
+    }
+
+    // =========================================================================
+    // 4C. LIVE CAMERA AUTO-SCANNER (QR + Motion Stability Auto-Capture)
+    // =========================================================================
+    let camStream = null;
+    let camFacing = "environment";
+    let camTorchOn = false;
+    let camLoopTimer = null;
+    let camPrevGray = null;
+    let camStableMs = 0;
+    let camBusy = false;
+
+    async function openCameraScanner() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showToast("เบราว์เซอร์ไม่รองรับกล้องสด — กำลังเปิดกล้องถ่ายรูปของเครื่องแทน", "info");
+        document.getElementById("slip-native-cam-input").click();
+        return;
+      }
+
+      const modal = document.getElementById("camera-modal");
+      modal.classList.remove("hidden");
+      lucide.createIcons();
+
+      try {
+        await startCameraStream();
+      } catch (err) {
+        closeCameraScanner();
+        showToast("เปิดกล้องสดไม่ได้ (" + err.message + ") — เปิดกล้อง/เลือกรูปแทน", "warning", 4500);
+        document.getElementById("slip-native-cam-input").click();
+      }
+    }
+
+    async function startCameraStream() {
+      stopCameraStreamOnly();
+      camStream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: { ideal: camFacing },
+          width: { ideal: 1920 },
+          height: { ideal: 1080 }
+        },
+        audio: false
+      });
+
+      const video = document.getElementById("camera-video");
+      video.srcObject = camStream;
+      await video.play();
+
+      const track = camStream.getVideoTracks()[0];
+      const caps = track && track.getCapabilities ? track.getCapabilities() : {};
+      document.getElementById("cam-torch-btn").classList.toggle("hidden", !caps.torch);
+      camTorchOn = false;
+      camPrevGray = null;
+      camStableMs = 0;
+      camBusy = false;
+
+      startCameraAutoDetectLoop();
+    }
+
+    function stopCameraStreamOnly() {
+      if (camLoopTimer) { clearInterval(camLoopTimer); camLoopTimer = null; }
+      if (camStream) {
+        camStream.getTracks().forEach(t => t.stop());
+        camStream = null;
+      }
+    }
+
+    function closeCameraScanner() {
+      stopCameraStreamOnly();
+      document.getElementById("camera-modal").classList.add("hidden");
+    }
+
+    async function switchCameraFacing() {
+      camFacing = camFacing === "environment" ? "user" : "environment";
+      try { await startCameraStream(); } catch (e) {}
+    }
+
+    async function toggleCameraTorch() {
+      if (!camStream) return;
+      const track = camStream.getVideoTracks()[0];
+      if (!track || !track.applyConstraints) return;
+      camTorchOn = !camTorchOn;
+      try {
+        await track.applyConstraints({ advanced: [{ torch: camTorchOn }] });
+      } catch (e) {}
+    }
+
+    function getCameraGuideCropRect(video) {
+      const vw = video.videoWidth;
+      const vh = video.videoHeight;
+      if (!vw || !vh) return null;
+      // Crop center 72% width x 80% height matching the visual guide frame
+      const cw = Math.round(vw * 0.72);
+      const ch = Math.round(vh * 0.80);
+      return {
+        x: Math.round((vw - cw) / 2),
+        y: Math.round((vh - ch) / 2),
+        w: cw,
+        h: ch
+      };
+    }
+
+    function startCameraAutoDetectLoop() {
+      if (camLoopTimer) clearInterval(camLoopTimer);
+      const probeCanvas = document.createElement("canvas");
+      const qrCanvas = document.createElement("canvas");
+      const statusPill = document.getElementById("camera-status-pill");
+      const stabilityBar = document.getElementById("camera-stability-bar");
+      const guideBox = document.getElementById("camera-guide-box");
+
+      camLoopTimer = setInterval(() => {
+        if (camBusy) return;
+        const autoOn = document.getElementById("cam-auto-capture-toggle").checked;
+        const video = document.getElementById("camera-video");
+        if (!autoOn || video.readyState < 2 || !video.videoWidth) return;
+
+        const crop = getCameraGuideCropRect(video);
+        if (!crop) return;
+
+        // 1. Fast QR detection on cropped guide region
+        if (typeof jsQR === "function") {
+          const qw = 480;
+          const qh = Math.round((crop.h / crop.w) * qw);
+          qrCanvas.width = qw;
+          qrCanvas.height = qh;
+          const qctx = qrCanvas.getContext("2d", { willReadFrequently: true });
+          qctx.drawImage(video, crop.x, crop.y, crop.w, crop.h, 0, 0, qw, qh);
+          const qImg = qctx.getImageData(0, 0, qw, qh);
+          const qr = jsQR(qImg.data, qw, qh, { inversionAttempts: "dontInvert" });
+          if (qr && qr.data) {
+            statusPill.textContent = "พบ QR Code สลิป! กำลังถ่ายและอ่านข้อมูล...";
+            guideBox.classList.add("border-emerald-400");
+            stabilityBar.style.width = "100%";
+            captureCameraFrame(false);
+            return;
+          }
+        }
+
+        // 2. Motion stability + edge contrast check (for paper receipts without QR)
+        const pw = 96, ph = 128;
+        probeCanvas.width = pw;
+        probeCanvas.height = ph;
+        const pctx = probeCanvas.getContext("2d", { willReadFrequently: true });
+        pctx.drawImage(video, crop.x, crop.y, crop.w, crop.h, 0, 0, pw, ph);
+        const pData = pctx.getImageData(0, 0, pw, ph).data;
+
+        const curGray = new Uint8Array(pw * ph);
+        let diffSum = 0;
+        let edgeSum = 0;
+        for (let i = 0, p = 0; i < pw * ph; i++, p += 4) {
+          const g = (pData[p] * 3 + pData[p + 1] * 6 + pData[p + 2]) / 10;
+          curGray[i] = g;
+          if (camPrevGray) diffSum += Math.abs(g - camPrevGray[i]);
+          if (i > 0 && i % pw !== 0) edgeSum += Math.abs(g - curGray[i - 1]);
+        }
+        const meanDiff = camPrevGray ? diffSum / (pw * ph) : 999;
+        const meanEdge = edgeSum / (pw * ph);
+        camPrevGray = curGray;
+
+        if (meanEdge > 7 && meanDiff < 5.5) {
+          camStableMs += 260;
+          const pct = Math.min(100, Math.round((camStableMs / 1100) * 100));
+          stabilityBar.style.width = `${pct}%`;
+          statusPill.textContent = "ถือให้นิ่งสักครู่ กำลังจับภาพอัตโนมัติ...";
+          if (camStableMs >= 1100) {
+            guideBox.classList.add("border-emerald-400");
+            captureCameraFrame(false);
+          }
+        } else {
+          camStableMs = Math.max(0, camStableMs - 300);
+          stabilityBar.style.width = `${Math.round((camStableMs / 1100) * 100)}%`;
+          guideBox.classList.remove("border-emerald-400");
+          statusPill.textContent = meanEdge <= 7
+            ? "วางสลิปให้อยู่ในกรอบ — กำลังรอสลิป..."
+            : "ถือสลิปให้นิ่งอีกนิด...";
+        }
+      }, 260);
+    }
+
+    async function captureCameraFrame(manual = false) {
+      if (camBusy) return;
+      const video = document.getElementById("camera-video");
+      if (!video || !video.videoWidth) return;
+      camBusy = true;
+
+      const fullCanvas = document.createElement("canvas");
+      fullCanvas.width = video.videoWidth;
+      fullCanvas.height = video.videoHeight;
+      fullCanvas.getContext("2d").drawImage(video, 0, 0);
+
+      const crop = getCameraGuideCropRect(video);
+      closeCameraScanner();
+
+      const croppedCanvas = document.createElement("canvas");
+      croppedCanvas.width = crop ? crop.w : fullCanvas.width;
+      croppedCanvas.height = crop ? crop.h : fullCanvas.height;
+      croppedCanvas.getContext("2d").drawImage(
+        fullCanvas,
+        crop ? crop.x : 0, crop ? crop.y : 0, croppedCanvas.width, croppedCanvas.height,
+        0, 0, croppedCanvas.width, croppedCanvas.height
+      );
+
+      const box = document.getElementById("ocr-progress-box");
+      try {
+        const { parsed, rawText, qrInfo, previewDataUrl } = await recognizeSlipSource(croppedCanvas, {
+          progressLabel: manual ? "กำลังอ่านภาพที่ถ่าย..." : "จับภาพอัตโนมัติแล้ว กำลังอ่านข้อมูลสลิป..."
+        });
+        currentSlipSession = { source: croppedCanvas, previewDataUrl, rotationDeg: 0 };
+        const dupMsg = findDuplicateSlipMessage(parsed);
+
+        if (state.autoSaveSlips && !dupMsg && parsed.amount && Number(parsed.amount) > 0) {
+          const saved = autoSaveParsedSlip({ ...parsed, qrInfo });
+          saveState();
+          renderApp();
+          showToast(`อ่าน & บันทึกสลิปอัตโนมัติ: ${saved.merchant} (฿${saved.amount.toLocaleString()})`, "success");
+        } else {
+          openTxModal(null, { ...parsed, rawText, qrInfo, dupMsg, previewDataUrl });
+        }
+      } catch (err) {
+        showToast("อ่านภาพจากกล้องไม่สำเร็จ: " + err.message, "error");
+      } finally {
+        box.classList.add("hidden");
+      }
+    }
+
+    async function rotateAndRescanCurrentSlip() {
+      if (!currentSlipSession || !currentSlipSession.source) return;
+      currentSlipSession.rotationDeg = (currentSlipSession.rotationDeg + 90) % 360;
+      closeTxModal();
+      const box = document.getElementById("ocr-progress-box");
+      try {
+        const { parsed, rawText, qrInfo, previewDataUrl } = await recognizeSlipSource(currentSlipSession.source, {
+          rotationDeg: currentSlipSession.rotationDeg,
+          progressLabel: `กำลังอ่านสลิปใหม่ (หมุน ${currentSlipSession.rotationDeg}°)...`
+        });
+        currentSlipSession.previewDataUrl = previewDataUrl;
+        const dupMsg = findDuplicateSlipMessage(parsed);
+        openTxModal(null, { ...parsed, rawText, qrInfo, dupMsg, previewDataUrl });
+      } catch (err) {
+        showToast("เกิดข้อผิดพลาดในการอ่านซ้ำ: " + err.message, "error");
+      } finally {
+        box.classList.add("hidden");
+      }
+    }
+
+    // =========================================================================
+    // 5. MODAL & TRANSACTION CRUD
+    // =========================================================================
+    function setTxType(type) {
+      state.currentTxType = type;
+      const expBtn = document.getElementById("btn-type-expense");
+      const incBtn = document.getElementById("btn-type-income");
+      if (type === "expense") {
+        expBtn.className = "py-2 rounded-lg text-sm font-semibold bg-white text-rose-600 shadow-sm";
+        incBtn.className = "py-2 rounded-lg text-sm font-semibold text-slate-500";
+      } else {
+        incBtn.className = "py-2 rounded-lg text-sm font-semibold bg-white text-emerald-600 shadow-sm";
+        expBtn.className = "py-2 rounded-lg text-sm font-semibold text-slate-500";
+      }
+      populateCategorySelect("tx-category", type);
+    }
+
+    function populateCategorySelect(selectId, typeFilter = null) {
+      const sel = document.getElementById(selectId);
+      const currentVal = sel.value;
+      const filtered = typeFilter ? state.categories.filter(c => c.type === typeFilter) : state.categories;
+      sel.innerHTML = filtered.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join("");
+      if (filtered.some(c => c.id === currentVal)) sel.value = currentVal;
+    }
+
+    function openTxModal(editId = null, ocrParsed = null) {
+      const modal = document.getElementById("tx-modal");
+      const titleEl = document.getElementById("tx-modal-title");
+      const aiBadge = document.getElementById("tx-ai-badge");
+      const qrBadge = document.getElementById("tx-qr-badge");
+      const dupBox = document.getElementById("duplicate-warning");
+      const rawDetails = document.getElementById("ocr-raw-details");
+      const previewBox = document.getElementById("slip-preview-box");
+
+      dupBox.classList.add("hidden");
+      aiBadge.classList.add("hidden");
+      qrBadge.classList.add("hidden");
+      rawDetails.classList.add("hidden");
+      previewBox.classList.add("hidden");
+
+      if (editId) {
+        const tx = state.transactions.find(t => t.id === editId);
+        if (!tx) return;
+        currentSlipSession = null;
+        titleEl.textContent = "แก้ไขรายการ";
+        document.getElementById("tx-id").value = tx.id;
+        setTxType(tx.type);
+        document.getElementById("tx-amount").value = tx.amount;
+        document.getElementById("tx-merchant").value = tx.merchant;
+        document.getElementById("tx-category").value = tx.categoryId;
+        document.getElementById("tx-bank").value = tx.bank || "";
+        document.getElementById("tx-date").value = tx.date;
+        document.getElementById("tx-time").value = tx.time;
+        document.getElementById("tx-ref").value = tx.ref || "";
+        document.getElementById("tx-note").value = tx.note || "";
+      } else if (ocrParsed) {
+        titleEl.textContent = "ตรวจสอบข้อมูลสลิปก่อนบันทึก";
+        aiBadge.classList.remove("hidden");
+        if (ocrParsed.qrInfo) qrBadge.classList.remove("hidden");
+        document.getElementById("tx-id").value = "";
+        setTxType(ocrParsed.type || "expense");
+        document.getElementById("tx-amount").value = ocrParsed.amount || "";
+        document.getElementById("tx-merchant").value = ocrParsed.merchant || "";
+        if (ocrParsed.categoryId) document.getElementById("tx-category").value = ocrParsed.categoryId;
+        document.getElementById("tx-bank").value = ocrParsed.bank || "";
+        document.getElementById("tx-date").value = ocrParsed.txDate || getLocalISODate();
+        document.getElementById("tx-time").value = ocrParsed.txTime || getLocalTimeHHMM();
+        document.getElementById("tx-ref").value = ocrParsed.refNo || "";
+        document.getElementById("tx-note").value = "";
+
+        if (ocrParsed.previewDataUrl) {
+          previewBox.classList.remove("hidden");
+          document.getElementById("slip-preview-img").src = ocrParsed.previewDataUrl;
+          document.getElementById("slip-preview-meta").textContent = ocrParsed.qrInfo
+            ? `ตรวจพบ QR (${ocrParsed.qrInfo.bank || "PromptPay"})`
+            : "อ่านด้วยระบบ Thai OCR";
+        }
+
+        if (ocrParsed.dupMsg) {
+          dupBox.classList.remove("hidden");
+          document.getElementById("duplicate-warning-msg").textContent = ocrParsed.dupMsg;
+        }
+        if (ocrParsed.rawText) {
+          rawDetails.classList.remove("hidden");
+          document.getElementById("ocr-raw-text").textContent = ocrParsed.rawText;
+        }
+      } else {
+        currentSlipSession = null;
+        titleEl.textContent = "บันทึกรายการใหม่";
+        document.getElementById("tx-id").value = "";
+        setTxType("expense");
+        document.getElementById("tx-amount").value = "";
+        document.getElementById("tx-merchant").value = "";
+        document.getElementById("tx-bank").value = "";
+        document.getElementById("tx-date").value = getLocalISODate();
+        document.getElementById("tx-time").value = getLocalTimeHHMM();
+        document.getElementById("tx-ref").value = "";
+        document.getElementById("tx-note").value = "";
+      }
+
+      modal.classList.remove("hidden");
+      lucide.createIcons();
+    }
+
+    function closeTxModal() {
+      document.getElementById("tx-modal").classList.add("hidden");
+    }
+
+    function saveTransaction(e) {
+      e.preventDefault();
+      const id = document.getElementById("tx-id").value;
+      const payload = {
+        id: id || "tx_" + Date.now(),
+        type: state.currentTxType,
+        amount: parseFloat(document.getElementById("tx-amount").value),
+        merchant: document.getElementById("tx-merchant").value.trim(),
+        categoryId: document.getElementById("tx-category").value,
+        bank: document.getElementById("tx-bank").value.trim(),
+        date: document.getElementById("tx-date").value,
+        time: document.getElementById("tx-time").value,
+        ref: document.getElementById("tx-ref").value.trim(),
+        note: document.getElementById("tx-note").value.trim(),
+      };
+
+      if (id) {
+        const idx = state.transactions.findIndex(t => t.id === id);
+        if (idx !== -1) state.transactions[idx] = payload;
+      } else {
+        state.transactions.unshift(payload);
+        const txMonth = (payload.date || "").slice(0, 7);
+        const picker = document.getElementById("month-picker");
+        if (picker && txMonth && picker.value !== txMonth) {
+          picker.value = txMonth;
+        }
+      }
+      saveState();
+      closeTxModal();
+      renderApp();
+    }
+
+    function deleteTransaction(id) {
+      if (!confirm("ต้องการลบรายการนี้ใช่หรือไม่?")) return;
+      state.transactions = state.transactions.filter(t => t.id !== id);
+      saveState();
+      renderApp();
+    }
+
+    // =========================================================================
+    // 6. BUDGETS & ALERTS
+    // =========================================================================
+    function saveBudget(e) {
+      e.preventDefault();
+      const month = document.getElementById("month-picker").value;
+      const categoryId = document.getElementById("budget-category").value;
+      const limit = parseFloat(document.getElementById("budget-limit").value);
+      const threshold = parseInt(document.getElementById("budget-threshold").value, 10) || 80;
+
+      const existing = state.budgets.find(b => b.month === month && b.categoryId === categoryId);
+      if (existing) {
+        existing.limit = limit;
+        existing.threshold = threshold;
+      } else {
+        state.budgets.push({ id: "b_" + Date.now(), categoryId, month, limit, threshold });
+      }
+      document.getElementById("budget-limit").value = "";
+      saveState();
+      renderApp();
+    }
+
+    function deleteBudget(id) {
+      state.budgets = state.budgets.filter(b => b.id !== id);
+      saveState();
+      renderApp();
+    }
+
+    // =========================================================================
+    // 7. ANALYTICS, CHARTS, AI FINANCIAL ASSISTANT & RENDERING
+    // =========================================================================
+    function switchTab(tab) {
+      ["dashboard", "transactions", "budgets", "ai"].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle("hidden", t !== tab);
+        const navBtn = document.getElementById(`nav-${t}`);
+        navBtn.className = `flex flex-col items-center gap-1 text-[11px] font-medium ${t === tab ? "text-indigo-600" : "text-slate-400"}`;
+      });
+    }
+
+    function setChartPeriod(p) {
+      state.chartPeriod = p;
+      ["daily", "monthly", "yearly"].forEach(k => {
+        document.getElementById(`period-${k}`).className =
+          k === p
+            ? "px-2.5 py-1 rounded-lg font-medium bg-white text-indigo-600 shadow-sm"
+            : "px-2.5 py-1 rounded-lg font-medium text-slate-500";
+      });
+      renderDashboard();
+    }
+
+    function getMonthTransactions(month) {
+      return state.transactions
+        .filter(t => t.date.startsWith(month))
+        .sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
+    }
+
+    function renderDashboard() {
+      const month = document.getElementById("month-picker").value;
+      const year = month.slice(0, 4);
+      const monthTxs = getMonthTransactions(month);
+
+      const totalIncome = monthTxs.filter(t => t.type === "income").reduce((s, t) => s + Number(t.amount), 0);
+      const totalExpense = monthTxs.filter(t => t.type === "expense").reduce((s, t) => s + Number(t.amount), 0);
+      const balance = totalIncome - totalExpense;
+
+      document.getElementById("kpi-income").textContent = `฿${totalIncome.toLocaleString("en-US", { minimumFractionDigits: 2 })}`;
+      document.getElementById("kpi-expense").textContent = `฿${totalExpense.toLocaleString("en-US", { minimumFractionDigits: 2 })}`;
+      const balEl = document.getElementById("kpi-balance");
+      balEl.textContent = `฿${balance.toLocaleString("en-US", { minimumFractionDigits: 2 })}`;
+      balEl.className = `font-mono-num font-bold text-sm sm:text-lg mt-1 truncate ${balance >= 0 ? "text-slate-900" : "text-rose-600"}`;
+
+      // Chart Series (chronologically sorted)
+      const seriesMap = {};
+      const sourceTxs = state.chartPeriod === "yearly"
+        ? state.transactions.filter(t => t.date.startsWith(year))
+        : monthTxs;
+
+      sourceTxs.forEach(t => {
+        let sortKey = t.date;
+        let label = t.date.slice(8, 10) + "/" + t.date.slice(5, 7);
+        if (state.chartPeriod === "monthly") {
+          const day = parseInt(t.date.slice(8, 10), 10);
+          const wk = Math.floor((day - 1) / 7) + 1;
+          sortKey = `w${wk}`;
+          label = `สัปดาห์ ${wk}`;
+        } else if (state.chartPeriod === "yearly") {
+          sortKey = t.date.slice(0, 7);
+          label = t.date.slice(0, 7);
+        }
+        if (!seriesMap[sortKey]) seriesMap[sortKey] = { label, income: 0, expense: 0 };
+        seriesMap[sortKey][t.type] += Number(t.amount);
+      });
+
+      const chartEl = document.getElementById("chart-container");
+      const entries = Object.entries(seriesMap).sort((a, b) => a[0].localeCompare(b[0]));
+      if (entries.length === 0) {
+        chartEl.innerHTML = `<p class="text-xs text-slate-400 text-center py-6">ยังไม่มีข้อมูลกราฟในช่วงเวลานี้</p>`;
+      } else {
+        const maxVal = Math.max(1, ...entries.flatMap(([, v]) => [v.income, v.expense]));
+        chartEl.innerHTML = entries.map(([, v]) => `
+          <div class="space-y-1 text-xs">
+            <div class="flex justify-between text-slate-600 font-medium">
+              <span>${escapeHtml(v.label)}</span>
+              <span class="font-mono-num text-[11px]">รับ ฿${v.income.toLocaleString()} | จ่าย ฿${v.expense.toLocaleString()}</span>
+            </div>
+            <div class="space-y-1">
+              <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full bg-emerald-500 rounded-full" style="width:${(v.income / maxVal) * 100}%"></div>
+              </div>
+              <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full bg-rose-500 rounded-full" style="width:${(v.expense / maxVal) * 100}%"></div>
+              </div>
+            </div>
+          </div>
+        `).join("");
+      }
+
+      // Category Breakdown
+      const catTotals = {};
+      monthTxs.filter(t => t.type === "expense").forEach(t => {
+        catTotals[t.categoryId] = (catTotals[t.categoryId] || 0) + Number(t.amount);
+      });
+      const catEl = document.getElementById("category-breakdown-container");
+      const sortedCats = Object.entries(catTotals).sort((a, b) => b[1] - a[1]);
+      if (sortedCats.length === 0) {
+        catEl.innerHTML = `<p class="text-xs text-slate-400 text-center py-4">ยังไม่มีรายจ่ายในเดือนนี้</p>`;
+      } else {
+        catEl.innerHTML = sortedCats.map(([cid, amt]) => {
+          const cat = state.categories.find(c => c.id === cid) || { name: "อื่นๆ", color: "#64748b" };
+          const pct = totalExpense > 0 ? ((amt / totalExpense) * 100).toFixed(1) : 0;
+          return `
+            <div class="space-y-1">
+              <div class="flex justify-between text-xs">
+                <span class="font-medium flex items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-full" style="background:${cat.color}"></span>
+                  ${escapeHtml(cat.name)}
+                </span>
+                <span class="font-mono-num text-slate-700">฿${amt.toLocaleString()} (${pct}%)</span>
+              </div>
+              <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full rounded-full" style="width:${pct}%;background:${cat.color}"></div>
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+    }
+
+    function renderTransactions() {
+      const month = document.getElementById("month-picker").value;
+      const kw = document.getElementById("filter-search").value.trim().toLowerCase();
+      const fType = document.getElementById("filter-type").value;
+      const fCat = document.getElementById("filter-category").value;
+
+      let list = getMonthTransactions(month);
+      if (fType) list = list.filter(t => t.type === fType);
+      if (fCat) list = list.filter(t => t.categoryId === fCat);
+      if (kw) {
+        list = list.filter(t =>
+          (t.merchant || "").toLowerCase().includes(kw) ||
+          (t.bank || "").toLowerCase().includes(kw) ||
+          (t.ref || "").toLowerCase().includes(kw) ||
+          (t.note || "").toLowerCase().includes(kw)
+        );
+      }
+
+      const container = document.getElementById("transactions-list");
+      if (list.length === 0) {
+        container.innerHTML = `<p class="text-xs text-slate-400 text-center py-10">ไม่พบรายการธุรกรรม</p>`;
+        return;
+      }
+
+      container.innerHTML = list.map(tx => {
+        const cat = state.categories.find(c => c.id === tx.categoryId) || { name: "อื่นๆ", color: "#64748b" };
+        return `
+          <div class="px-4 py-3 flex items-center justify-between gap-3 hover:bg-slate-50">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+              <span class="w-1.5 h-9 rounded-full shrink-0" style="background:${cat.color}"></span>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-1.5">
+                  <p class="font-medium text-sm truncate">${escapeHtml(tx.merchant)}</p>
+                  <span class="text-[10px] px-1.5 py-0.5 rounded-md font-medium shrink-0" style="background:${cat.color}20;color:${cat.color}">
+                    ${escapeHtml(cat.name)}
+                  </span>
+                </div>
+                <p class="text-[11px] text-slate-400 truncate mt-0.5">
+                  ${escapeHtml(tx.date)} ${escapeHtml(tx.time)}${tx.bank ? " • " + escapeHtml(tx.bank) : ""}${tx.ref ? " • Ref:" + escapeHtml(tx.ref) : ""}
+                </p>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <span class="font-mono-num font-semibold text-sm ${tx.type === "income" ? "text-emerald-600" : "text-slate-900"}">
+                ${tx.type === "income" ? "+" : "-"}฿${Number(tx.amount).toLocaleString("en-US", { minimumFractionDigits: 2 })}
+              </span>
+              <button onclick="openTxModal('${tx.id}')" class="p-1.5 text-slate-400 hover:text-indigo-600">
+                <i data-lucide="edit-3" class="w-4 h-4"></i>
+              </button>
+              <button onclick="deleteTransaction('${tx.id}')" class="p-1.5 text-slate-400 hover:text-rose-600">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join("");
+      lucide.createIcons();
+    }
+
+    function renderBudgets() {
+      const month = document.getElementById("month-picker").value;
+      const monthTxs = getMonthTransactions(month).filter(t => t.type === "expense");
+      const totalSpent = monthTxs.reduce((s, t) => s + Number(t.amount), 0);
+
+      const monthBudgets = state.budgets.filter(b => b.month === month);
+      const alerts = [];
+
+      const listEl = document.getElementById("budgets-list");
+      if (monthBudgets.length === 0) {
+        listEl.innerHTML = `<p class="text-xs text-slate-400 text-center py-6">ยังไม่ได้ตั้งงบประมาณสำหรับเดือนนี้</p>`;
+      } else {
+        listEl.innerHTML = monthBudgets.map(b => {
+          const cat = b.categoryId === "ALL"
+            ? { name: "งบประมาณรวมทั้งเดือน", color: "#6366f1" }
+            : (state.categories.find(c => c.id === b.categoryId) || { name: "หมวดหมู่", color: "#6366f1" });
+          const spent = b.categoryId === "ALL"
+            ? totalSpent
+            : monthTxs.filter(t => t.categoryId === b.categoryId).reduce((s, t) => s + Number(t.amount), 0);
+          const pct = b.limit > 0 ? Math.round((spent / b.limit) * 1000) / 10 : 0;
+          const isExceeded = spent > b.limit;
+          const isWarning = !isExceeded && pct >= b.threshold;
+
+          if (isExceeded || isWarning) {
+            alerts.push({ name: cat.name, spent, limit: b.limit, pct, isExceeded });
+          }
+
+          return `
+            <div class="bg-white rounded-2xl p-4 border border-slate-200/80 space-y-2">
+              <div class="flex justify-between items-center">
+                <span class="font-semibold text-sm">${cat.name}</span>
+                <div class="flex items-center gap-2">
+                  <span class="text-xs px-2 py-0.5 rounded-full font-semibold ${
+                    isExceeded ? "bg-rose-100 text-rose-700" : isWarning ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-700"
+                  }">${pct}%</span>
+                  <button onclick="deleteBudget('${b.id}')" class="text-slate-400 hover:text-rose-600">
+                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                  </button>
+                </div>
+              </div>
+              <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full rounded-full ${isExceeded ? "bg-rose-500" : isWarning ? "bg-amber-500" : "bg-emerald-500"}"
+                  style="width:${Math.min(100, pct)}%"></div>
+              </div>
+              <div class="flex justify-between text-xs text-slate-500 font-mono-num">
+                <span>ใช้ไป: ฿${spent.toLocaleString()}</span>
+                <span>งบ: ฿${Number(b.limit).toLocaleString()}</span>
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+
+      const banner = document.getElementById("budget-alert-banner");
+      if (alerts.length > 0) {
+        banner.classList.remove("hidden");
+        banner.innerHTML = `
+          <div class="flex items-center gap-2 text-amber-800 font-semibold text-xs">
+            <i data-lucide="alert-triangle" class="w-4 h-4 text-amber-600 shrink-0"></i>
+            <span>แจ้งเตือนงบประมาณ (${alerts.length} รายการ)</span>
+          </div>
+          ${alerts.map(a => `
+            <p class="text-xs text-amber-900 pl-6">
+              • <strong>${a.name}</strong>: ใช้ไปแล้ว ฿${a.spent.toLocaleString()} / ฿${Number(a.limit).toLocaleString()} (${a.pct}% ${a.isExceeded ? "- เกินงบแล้ว!" : "- ใกล้เต็มงบ"})
+            </p>
+          `).join("")}
+        `;
+      } else {
+        banner.classList.add("hidden");
+      }
+    }
+
+    function renderAIAssistant() {
+      const month = document.getElementById("month-picker").value;
+      const monthTxs = getMonthTransactions(month);
+      const expenses = monthTxs.filter(t => t.type === "expense");
+      const incomes = monthTxs.filter(t => t.type === "income");
+
+      const totalExp = expenses.reduce((s, t) => s + Number(t.amount), 0);
+      const totalInc = incomes.reduce((s, t) => s + Number(t.amount), 0);
+
+      const today = new Date();
+      const daysElapsed = month === getLocalYearMonth(today) ? Math.max(1, today.getDate()) : 30;
+      const dailyAvg = totalExp / daysElapsed;
+      const forecast = Math.round(dailyAvg * 30);
+
+      const score = totalInc > 0
+        ? Math.min(100, Math.max(20, Math.round(45 + ((totalInc - totalExp) / totalInc) * 55)))
+        : (totalExp === 0 ? 75 : 55);
+
+      document.getElementById("ai-health-score").textContent = score;
+      document.getElementById("ai-forecast").textContent = `฿${forecast.toLocaleString()}`;
+      document.getElementById("ai-daily-avg").textContent = `เฉลี่ย ฿${Math.round(dailyAvg).toLocaleString()}/วัน`;
+
+      // Top category
+      const catSpend = {};
+      expenses.forEach(t => {
+        const cname = (state.categories.find(c => c.id === t.categoryId) || { name: "อื่นๆ" }).name;
+        catSpend[cname] = (catSpend[cname] || 0) + Number(t.amount);
+      });
+      const topCats = Object.entries(catSpend).sort((a, b) => b[1] - a[1]);
+
+      document.getElementById("ai-behavior-text").textContent =
+        `เดือน ${month} คุณมีรายรับรวม ฿${totalInc.toLocaleString()} และรายจ่ายรวม ฿${totalExp.toLocaleString()} (เฉลี่ยวันละ ฿${Math.round(dailyAvg).toLocaleString()}) ` +
+        (topCats.length ? `โดยหมวดหมู่ที่ใช้จ่ายสูงสุดคือ "${topCats[0][0]}" คิดเป็นยอด ฿${topCats[0][1].toLocaleString()}` : "ยังไม่มีรายการรายจ่ายในเดือนนี้");
+
+      // Anomaly Detection
+      const anomalies = [];
+      if (expenses.length >= 3) {
+        const avgTx = totalExp / expenses.length;
+        expenses.forEach(tx => {
+          if (Number(tx.amount) > Math.max(avgTx * 2.2, 1500)) {
+            anomalies.push({
+              title: tx.merchant,
+              date: tx.date,
+              amount: Number(tx.amount),
+              reason: `สูงกว่าค่าเฉลี่ยต่อรายการ (฿${Math.round(avgTx).toLocaleString()}) ถึง ${(Number(tx.amount) / avgTx).toFixed(1)} เท่า`
+            });
+          }
+        });
+      }
+
+      const anomBox = document.getElementById("ai-anomalies-box");
+      if (anomalies.length > 0) {
+        anomBox.classList.remove("hidden");
+        document.getElementById("ai-anomalies-list").innerHTML = anomalies.map(a => `
+          <div class="text-xs text-rose-900 bg-white/80 p-2.5 rounded-xl">
+            <div class="flex justify-between font-semibold">
+              <span>${escapeHtml(a.title)} (${escapeHtml(a.date)})</span>
+              <span class="font-mono-num">฿${a.amount.toLocaleString()}</span>
+            </div>
+            <p class="text-rose-700 mt-0.5">${escapeHtml(a.reason)}</p>
+          </div>
+        `).join("");
+      } else {
+        anomBox.classList.add("hidden");
+      }
+
+      // Saving Recommendations
+      const recs = [
+        topCats.length
+          ? `ลดรายจ่ายหมวด "${topCats[0][0]}" ลง 15% จะช่วยให้คุณประหยัดเพิ่มได้ประมาณ ฿${Math.round(topCats[0][1] * 0.15).toLocaleString()}/เดือน`
+          : "เริ่มบันทึกสลิปทุกครั้งหลังโอนเงินเพื่อให้ AI วิเคราะห์พฤติกรรมได้แม่นยำขึ้น",
+        `คุมเพดานรายจ่ายรายวันไม่ให้เกิน ฿${Math.max(150, Math.round(dailyAvg * 0.85)).toLocaleString()}/วัน เพื่อลดยอดคาดการณ์สิ้นเดือน`,
+        "ตั้งงบประมาณแจ้งเตือนที่ 80% สำหรับหมวดช้อปปิ้งและอาหารเพื่อป้องกันการใช้จ่ายเกินตัว"
+      ];
+      document.getElementById("ai-recommendations-list").innerHTML = recs.map((r, i) => `
+        <li class="flex items-start gap-2 bg-emerald-50/70 p-2.5 rounded-xl">
+          <span class="font-bold text-emerald-600">${i + 1}.</span>
+          <span>${r}</span>
+        </li>
+      `).join("");
+    }
+
+    function openSettingsModal() {
+      document.getElementById("openai-key-input").value = state.openaiKey || "";
+      const cacheCount = Object.keys(state.scannedFiles || {}).length;
+      const cacheEl = document.getElementById("scanned-cache-info");
+      if (cacheEl) cacheEl.textContent = `สลิปที่บันทึกประวัติไฟล์แล้ว: ${cacheCount} ไฟล์`;
+      document.getElementById("settings-modal").classList.remove("hidden");
+      lucide.createIcons();
+    }
+    function closeSettingsModal() {
+      document.getElementById("settings-modal").classList.add("hidden");
+    }
+    function saveSettings() {
+      state.openaiKey = document.getElementById("openai-key-input").value.trim();
+      saveState();
+      closeSettingsModal();
+      showToast("บันทึกการตั้งค่าแล้ว", "success", 2500);
+    }
+    function resetDemoData() {
+      seedSampleData();
+      closeSettingsModal();
+      renderApp();
+    }
+    function clearScannedFileHistory() {
+      state.scannedFiles = {};
+      saveState();
+      const cacheEl = document.getElementById("scanned-cache-info");
+      if (cacheEl) cacheEl.textContent = "สลิปที่บันทึกประวัติไฟล์แล้ว: 0 ไฟล์";
+      showToast("ล้างประวัติไฟล์ที่เคยสแกนแล้ว สามารถซิงค์ใหม่ได้", "info", 3000);
+    }
+
+    function renderApp() {
+      const authScreen = document.getElementById("auth-screen");
+      const mainScreen = document.getElementById("main-screen");
+
+      if (!state.user) {
+        authScreen.classList.remove("hidden");
+        mainScreen.classList.add("hidden");
+        lucide.createIcons();
+        return;
+      }
+
+      authScreen.classList.add("hidden");
+      mainScreen.classList.remove("hidden");
+      document.getElementById("user-greeting").textContent = `สวัสดี, ${state.user.name}`;
+      const autoSaveEl = document.getElementById("auto-save-toggle");
+      if (autoSaveEl) autoSaveEl.checked = !!state.autoSaveSlips;
+
+      // Populate Filter & Budget Dropdowns
+      const fCat = document.getElementById("filter-category");
+      const curFCat = fCat.value;
+      fCat.innerHTML = `<option value="">ทุกหมวดหมู่</option>` +
+        state.categories.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join("");
+      fCat.value = curFCat;
+
+      const bCat = document.getElementById("budget-category");
+      bCat.innerHTML = `<option value="ALL">งบประมาณรวมทั้งเดือน</option>` +
+        state.categories.filter(c => c.type === "expense").map(c => `<option value="${c.id}">หมวด: ${escapeHtml(c.name)}</option>`).join("");
+
+      renderDashboard();
+      renderTransactions();
+      renderBudgets();
+      renderAIAssistant();
+      renderReviewQueueBanner();
+      lucide.createIcons();
+    }
+
+    // Drag & Drop Slip Images onto Hero Card or Window
+    (function setupDragDropAndPaste() {
+      const dropZone = document.getElementById("drop-zone-card");
+      if (dropZone) {
+        ["dragenter", "dragover"].forEach(ev => {
+          dropZone.addEventListener(ev, (e) => {
+            e.preventDefault();
+            dropZone.classList.add("ring-4", "ring-white/60");
+          });
+        });
+        ["dragleave", "drop"].forEach(ev => {
+          dropZone.addEventListener(ev, (e) => {
+            e.preventDefault();
+            dropZone.classList.remove("ring-4", "ring-white/60");
+          });
+        });
+        dropZone.addEventListener("drop", (e) => {
+          if (!state.user) return;
+          const files = e.dataTransfer && e.dataTransfer.files;
+          if (files && files.length > 0) {
+            processSlipFiles(files, { isBatch: files.length > 1, skipNonSlips: files.length > 3, markScanned: true });
+          }
+        });
+      }
+
+      // Ctrl+V / Paste image anywhere in app
+      document.addEventListener("paste", (e) => {
+        if (!state.user) return;
+        const items = e.clipboardData && e.clipboardData.items;
+        if (!items) return;
+        const files = [];
+        for (const item of items) {
+          if (item.type && item.type.startsWith("image/")) {
+            const file = item.getAsFile();
+            if (file) files.push(file);
+          }
+        }
+        if (files.length > 0) {
+          e.preventDefault();
+          processSlipFiles(files, { isBatch: files.length > 1, skipNonSlips: false, markScanned: false });
+        }
+      });
+
+      // Auto-sync linked folder when returning from mobile banking app
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden && state.user && linkedFolderHandle && state.autoWatchFolder) {
+          syncLinkedFolderNow(false);
+        }
+      });
+    })();
+
+    // Initialize
+    document.getElementById("month-picker").value = getLocalYearMonth();
+    document.getElementById("month-picker").addEventListener("change", renderApp);
+    loadState();
+    renderApp();
+    initSavedFolderHandle();
+  </script>
+</body>
+</html>
